@@ -79,7 +79,9 @@ async function authView(tab, msg) {
   };
   app.innerHTML = `<h1>أهلاً يا شيف</h1><p class="m">${qb ? esc(pub.units[BOOT.unit].n) + ' · ' + esc((pub.branches.find(b => b.id === qb) || {}).name) + ' — ' : ''}كل حاجة بتسجلها بتتسجل باسمك وبالوقت.</p>
     <div class="tabs"><button data-t="login" class="${tab==='login'?'on':''}">دخول</button><button data-t="register" class="${tab==='register'?'on':''}">تسجيل جديد</button><button data-t="forgot" class="${tab==='forgot'?'on':''}">نسيت الباسوورد</button></div>
-    <div class="card">${f[tab]}</div>`;
+    <div class="card">${f[tab]}</div>
+    <button class="btn o w" id="toadmin" style="margin-top:14px">👨‍🍳 دخول الشيف التنفيذي (الأدمن)</button>`;
+  $('#toadmin').onclick = () => { location.href = './?admin=1'; };
   if (msg) errBox('am', msg);
   app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => authView(b.dataset.t));
   $('#go').onclick = async e => {
@@ -437,7 +439,9 @@ const ST = { pending: 'مستني موافقة', active: 'شغال', renewal: '�
 function adminLogin(msg, after) {
   $('#out').hidden = true;
   app.innerHTML = `<h1>دخول الشيف التنفيذي</h1><p class="m">الداشبورد والموافقات والتقسيمة بباسوورد الأدمن بس.</p>
-    <div class="card"><label for="xp">باسوورد الأدمن</label><input id="xp" type="password" autocomplete="current-password" dir="ltr"><div id="am" hidden></div><div style="height:16px"></div><button class="btn w" id="go">دخول</button></div>`;
+    <div class="card"><label for="xp">باسوورد الأدمن</label><input id="xp" type="password" autocomplete="current-password" dir="ltr"><div id="am" hidden></div><div style="height:16px"></div><button class="btn w" id="go">دخول</button></div>
+    <button class="btn o w" id="tochef" style="margin-top:14px">← رجوع لشاشة الشيفات</button>`;
+  $('#tochef').onclick = () => { location.href = './'; };
   if (msg) errBox('am', msg);
   $('#go').onclick = async e => {
     busy(e.currentTarget, true);
