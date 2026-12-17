@@ -1,0 +1,39 @@
+{
+ "name": "Omar's Kitchens BN",
+ "short_name": "Omar's Kitchens",
+ "description": "Omar's Kitchens BN – سيستم مطابخ Brown Nose Coffee: التلاجات والفريزرات، الصلاحية، الحرارة والداشبورد.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "dir": "rtl",
+ "lang": "ar",
+ "background_color": "#F3F4F0",
+ "theme_color": "#2E3B2A",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "داشبورد الشيف التنفيذي",
+   "url": "./?admin=1",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
+ ]
+}
