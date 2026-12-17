@@ -661,19 +661,26 @@ async function decideView() {
 }
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-// زرار تسطيب الأبلكيشن (أندرويد/كمبيوتر) + شرح للآيفون
+// زرار تسطيب الأبلكيشن: بيظهر دايماً لحد ما الأبلكيشن يتسطب
 let deferredInstall = null;
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-addEventListener('beforeinstallprompt', e => {
-  e.preventDefault(); deferredInstall = e;
+const ua = navigator.userAgent;
+const howTo = () => /iphone|ipad|ipod/i.test(ua) ? 'في Safari: دوس زرار المشاركة ⬆️ تحت، وبعدين <b>Add to Home Screen</b> (إضافة إلى الشاشة الرئيسية).'
+  : /EdgA|Edg\//.test(ua) ? (/Android/i.test(ua) ? 'في Edge: دوس <b>⋯</b> تحت، وبعدين <b>Add to phone</b> (إضافة إلى الهاتف).' : 'في Edge: دوس <b>⋯</b> فوق، وبعدين <b>Apps</b> ثم <b>Install this site as an app</b>.')
+  : /SamsungBrowser/.test(ua) ? 'في متصفح سامسونج: دوس <b>☰</b> تحت، وبعدين <b>Add page to</b> ثم <b>Home screen</b>.'
+  : /Android/i.test(ua) ? 'في Chrome: دوس <b>⋮</b> فوق، وبعدين <b>Install app</b> أو <b>Add to Home screen</b>.'
+  : 'في Chrome: دوس أيقونة التسطيب ⬇ في آخر خانة اللينك فوق، أو <b>⋮</b> ثم <b>Cast, save and share</b> ثم <b>Install page as app</b>.';
+function showInstall() {
+  if (standalone) return;
   const el = $('#inst'); el.hidden = false;
-  el.innerHTML = '<button class="btn w" id="instb">⬇ نزّل الأبلكيشن على الجهاز</button>';
-  $('#instb').onclick = async () => { deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (x) { } el.hidden = true; };
-});
-if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
-  const el = $('#inst'); el.hidden = false;
-  el.innerHTML = '<div class="warn">عشان تنزّل الأبلكيشن على الآيفون: دوس زرار المشاركة ⬆️ تحت، وبعدين <b>Add to Home Screen</b>.</div>';
+  el.innerHTML = '<button class="btn w" id="instb">⬇ نزّل الأبلكيشن على الجهاز</button><div class="warn" id="insth" hidden></div>';
+  $('#instb').onclick = async () => {
+    if (deferredInstall) { deferredInstall.prompt(); try { const c = await deferredInstall.userChoice; if (c.outcome === 'accepted') el.hidden = true; } catch (x) { } deferredInstall = null; return; }
+    const h = $('#insth'); h.hidden = false; h.innerHTML = howTo();
+  };
 }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; showInstall(); });
+showInstall();
 addEventListener('appinstalled', () => { $('#inst').hidden = true; });
 if (BOOT.mode === 'admin') { $('#hs').textContent = 'داشبورد الشيف التنفيذي'; adminLoad(); }
 else if (BOOT.mode === 'decide') decideView();
