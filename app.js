@@ -129,12 +129,13 @@ async function load() {
   }
   render();
   syncNow();
+  loadRecipes();
 }
 $('#out').onclick = async () => {
   if (BOOT.mode === 'app') {
     const n = getQ().filter(o => o.user === S.user).length;
     if (n && !navigator.onLine) return toast('عندك ' + n + ' عملية لسه متزامنتش. استنى النت يرجع قبل ما تخرج');
-    call('logout', { token: S.tok }).catch(() => {}); S.tok = ''; store.set('bn_tok', ''); netBadge(); authView();
+    call('logout', { token: S.tok }).catch(() => {}); REC.list = []; jset('bn_rec', null); store.set('bn_rec_at', ''); try { caches.delete('bn-rec-img'); } catch (e) {} S.tok = ''; store.set('bn_tok', ''); netBadge(); authView();
   }
   else { store.set('bn_atok', ''); A.tok = ''; adminLogin(); }
 };
@@ -151,11 +152,13 @@ function unitStats(u) {
 function homeView(note) {
   const d = S.d, orph = orphansOf(d);
   app.innerHTML = `<h1>اختار التلاجة</h1><p class="m">${esc(d.me.branchName)} · أو امسح الـ QR اللي على باب التلاجة.</p>
+    <button class="btn w rc" id="recb" style="margin-bottom:12px">📖 الريسبيهات</button>
     ${note ? `<div class="warn">${esc(note)}</div>` : ''}
     ${orph.length ? `<div class="warn"><b>أصناف من غير مكان (${orph.length})</b><br>الخانات بتاعتها اتشالت من التقسيمة. انقلها لمكانها الجديد.${orph.map(b => `<div class="batch" style="margin-top:8px"><div class="top"><b>${esc(b.item)}</b><span class="q">${esc(b.qty)} ${esc(b.uom)}</span></div><div class="meta">كانت في: ${esc(b.slotName)}</div><div class="acts"><button class="btn" data-mv="${esc(b.id)}">نقل</button><button class="btn r" data-out="${esc(b.id)}">هالك</button></div></div>`).join('')}</div>` : ''}
     <div class="units">${d.units.map(u => { const s = unitStats(u); return `<button class="unit" data-u="${esc(u.id)}"><b>${esc(u.name)}</b><span class="en">${esc(u.en)}</span>
       <div class="pills"><span class="pill">${s.n} صنف</span>${s.r ? `<span class="pill r">${s.r} منتهي</span>` : ''}${s.o ? `<span class="pill o">${s.o} قرب ينتهي</span>` : ''}${s.w ? `<span class="pill w">${s.w} في غير مكانه</span>` : ''}
       <span class="pill ${s.t === d.settings.checks.length ? 'k' : ''}">الحرارة ${s.t}/${d.settings.checks.length}</span></div></button>`; }).join('')}</div>`;
+  $('#recb').onclick = () => recipesList();
   app.querySelectorAll('.unit').forEach(b => b.onclick = () => { S.unit = b.dataset.u; S.note = ''; unitView(); window.scrollTo(0, 0); });
   app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveForm(d.batches.find(x => x.id === b.dataset.mv)));
   app.querySelectorAll('[data-out]').forEach(b => b.onclick = () => outForm(d.batches.find(x => x.id === b.dataset.out), 'هالك'));
@@ -180,9 +183,11 @@ function unitView() {
     <div class="temps">${tc}<button class="btn" id="tb">سجّل الحرارة</button></div>
     ${map}
     <div class="legend"><span><i style="background:var(--g)"></i>فيه أصناف</span><span><i style="background:var(--or)"></i>ينتهي النهارده/بكره</span><span><i style="background:var(--red)"></i>فيه منتهي</span><span><i style="background:#7b4fb3"></i>صنف في غير مكانه</span></div>
-    <p class="m">دوس على أي خانة عشان تشوف اللي فيها أو تدخّل/تطلّع/تنقل صنف.</p>`;
+    <p class="m">دوس على أي خانة عشان تشوف اللي فيها أو تدخّل/تطلّع/تنقل صنف.</p>
+    <button class="btn w rc" id="recb">📖 الريسبيهات</button>`;
   if ($('#bk')) $('#bk').onclick = () => { S.unit = ''; homeView(); };
   $('#tb').onclick = () => tempForm(u);
+  $('#recb').onclick = () => recipesList();
   app.querySelectorAll('.box').forEach(b => b.onclick = () => slotView(b.dataset.s));
 }
 
@@ -190,17 +195,64 @@ function slotView(id) {
   const d = S.d, sl = d.slots.find(s => s.id === id);
   const bs = d.batches.filter(b => b.slot === id).sort((a, b) => a.exp < b.exp ? -1 : a.exp > b.exp ? 1 : a.prep < b.prep ? -1 : 1);
   modal(`<div class="hd"><h3>${esc(sl.full)}</h3><button class="x" aria-label="إغلاق">×</button></div>
-    ${bs.length ? bs.map((b, i) => { const h = homeOf(d.slots, b.item, b.slot); return `<div class="batch ${h.length ? 'w' : status(b, d.today)}"><div class="top"><b>${esc(b.item)}</b>${i === 0 && bs.length > 1 ? '<span class="fifo">استخدم الأول</span>' : ''}<span class="q">${esc(b.qty)} ${esc(b.uom)}</span>${b.pending ? '<span class="pill o">مستني مزامنة</span>' : ''}</div>
+    ${bs.length ? bs.map((b, i) => { const h = homeOf(d.slots, b.item, b.slot); return `<div class="batch ${h.length ? 'w' : status(b, d.today)}"><div class="top"><b ${recFor(b.item) ? `class="rlink" data-rc="${esc(recFor(b.item).id)}"` : ''}>${esc(b.item)}${recFor(b.item) ? ' 📖' : ''}</b>${i === 0 && bs.length > 1 ? '<span class="fifo">استخدم الأول</span>' : ''}<span class="q">${esc(b.qty)} ${esc(b.uom)}</span>${b.pending ? '<span class="pill o">مستني مزامنة</span>' : ''}</div>
       ${h.length ? `<div class="hint" style="color:#6a3fa3;font-weight:700">⚠ مكانه الصح: ${esc(h[0].full)}</div>` : ''}
       <div class="meta">${esc(b.cat)} · تحضير/استلام ${dmy(b.prep)} · انتهاء ${dmy(b.exp)} · <b>${leftTxt(b, d.today)}</b><br>سجّله: ${esc(b.by)} · ${esc(b.at)}</div>
-      <div class="acts"><button class="btn" data-a="سحب" data-b="${esc(b.id)}">سحب</button><button class="btn r" data-a="هالك" data-b="${esc(b.id)}">هالك</button><button class="btn o" data-a="mv" data-b="${esc(b.id)}">نقل</button><button class="btn o" data-a="fix" data-b="${esc(b.id)}">تصحيح</button></div></div>`; }).join('')
+      <div class="acts"><button class="btn" data-a="سحب" data-b="${esc(b.id)}">سحب</button><button class="btn r" data-a="هالك" data-b="${esc(b.id)}">هالك</button><button class="btn o" data-a="mv" data-b="${esc(b.id)}">نقل</button><button class="btn o" data-a="fix" data-b="${esc(b.id)}">تصحيح</button>${recFor(b.item) ? `<button class="btn rc" data-rc="${esc(recFor(b.item).id)}">📖 الريسبي</button>` : ''}</div></div>`; }).join('')
       : '<div class="empty">الخانة دي فاضية</div>'}
     <br><button class="btn w" id="addb">+ دخول صنف في الخانة دي</button>`);
   $('#addb').onclick = () => addForm(sl);
+  $('#sheet').querySelectorAll('[data-rc]').forEach(x => x.onclick = () => recipeView(x.dataset.rc, () => slotView(id)));
   $('#sheet').querySelectorAll('[data-a]').forEach(x => x.onclick = () => {
     const b = d.batches.find(y => y.id === x.dataset.b);
     x.dataset.a === 'fix' ? fixForm(b) : x.dataset.a === 'mv' ? moveForm(b) : outForm(b, x.dataset.a);
   });
+}
+
+/* ===================== الريسبيهات ===================== */
+const REC = { list: jget('bn_rec') || [] };
+const recFor = item => { const n = norm(item); return REC.list.find(r => (r.items || []).some(x => norm(x) === n) || norm(r.name) === n); };
+async function loadRecipes(force) {
+  const tok = S.tok, at = Number(store.get('bn_rec_at') || 0);
+  if (!tok || (!force && REC.list.length && Date.now() - at < 3600e3)) return;
+  try { REC.list = await call('recipes', { token: tok }); jset('bn_rec', REC.list); store.set('bn_rec_at', String(Date.now())); } catch (e) {}
+}
+async function recImg(f) {
+  const key = new Request(location.origin + '/__rec_img__/' + encodeURIComponent(f));
+  try { const c = await caches.open('bn-rec-img'); const h = await c.match(key); if (h) return await h.text(); } catch (e) {}
+  const r = await call('recImg', { token: S.tok, f }); const url = 'data:image/jpeg;base64,' + r.b64;
+  try { const c = await caches.open('bn-rec-img'); await c.put(key, new Response(url)); } catch (e) {}
+  return url;
+}
+const fmtQ = v => { const n = Number(v); return isNaN(n) || v === '' || v == null ? esc(v) : String(Math.round(n * 1000) / 1000); };
+function recipeView(id, back) {
+  const r = REC.list.find(x => x.id === id); if (!r) return toast('الريسبي مش متاح لسه، افتح الأبلكيشن وانت على النت');
+  const chip = (k, v) => v && v !== '-' && v !== 'None' ? `<span class="pill">${k}: <b><bdi>${esc(String(v).replace(/\s*Mins?\b/i, ' دقيقة').replace(/One\s*Pat[cs]?h?n?\b/i, 'باتش واحد'))}</bdi></b></span>` : '';
+  const life = r.life != null && r.life !== '' ? r.life + ' ' + (String(r.lifeUnit).replace(/Days?/i, 'يوم')) : '';
+  modal(`<div class="hd"><h3>📖 ${esc(r.name)}${r.items && r.items[0] ? `<br><small style="font-weight:400;color:var(--mut)">${esc(r.items[0])}</small>` : ''}</h3><button class="x" aria-label="إغلاق">×</button></div>
+    ${back ? '<button class="back" id="rbk">→ رجوع</button>' : ''}
+    ${r.main ? `<img class="rimg main" data-f="${esc(r.main)}" alt="">` : ''}
+    <div class="pills" style="margin:10px 0">${chip('وقت التحضير', r.prep)}${chip('الباتش', r.batch)}${chip('اليلد', r.yld == null ? '' : fmtQ(r.yld) + ' كيلو')}${chip('الصلاحية', life)}${chip('الستيشن', r.station)}${chip('التخزين', r.container)}</div>
+    ${(r.allergy || []).length ? `<div class="warn"><b>⚠ حساسية:</b> ${r.allergy.map(esc).join(' · ')}</div>` : ''}
+    <h4 class="rh">المكونات</h4><table class="rt">${(r.ings || []).map(i => `<tr><td>${esc(i[0])}</td><td dir="ltr">${fmtQ(i[1])}</td><td>${esc(i[2])}</td></tr>`).join('')}</table>
+    ${(r.tools || []).length ? `<h4 class="rh">الأدوات</h4><p class="m">${r.tools.map(esc).join(' · ')}</p>` : ''}
+    <h4 class="rh">طريقة التحضير</h4><ol class="rs">${(r.method || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    ${(r.steps || []).length ? `<h4 class="rh">صور الخطوات</h4>${r.steps.map(f => `<img class="rimg" data-f="${esc(f)}" alt="">`).join('')}` : ''}`);
+  if ($('#rbk')) $('#rbk').onclick = back;
+  $('#sheet').querySelectorAll('img.rimg').forEach(async im => {
+    try { im.src = await recImg(im.dataset.f); } catch (e) { im.replaceWith(Object.assign(document.createElement('div'), { className: 'hint', textContent: e === OFFLINE ? '📷 الصورة هتظهر لما النت يرجع' : '📷 الصورة مش متاحة' })); }
+  });
+}
+function recipesList(q) {
+  if (!REC.list.length) { loadRecipes(true).then(() => REC.list.length ? recipesList() : toast(navigator.onLine ? 'مفيش ريسبيهات لسه' : 'افتح الأبلكيشن وانت على النت مرة عشان الريسبيهات تتحمل')); return; }
+  q = q || '';
+  const show = () => { const n = norm($('#rq').value).toLowerCase();
+    $('#rl').innerHTML = REC.list.filter(r => !n || norm(r.name).toLowerCase().includes(n) || (r.items || []).some(x => norm(x).includes(n)))
+      .map(r => `<button class="rli" data-r="${esc(r.id)}"><b>${esc((r.items || [])[0] || r.name)}</b><small>${esc(r.name)}</small></button>`).join('') || '<div class="empty">مفيش نتيجة</div>';
+    $('#rl').querySelectorAll('[data-r]').forEach(b => b.onclick = () => recipeView(b.dataset.r, () => recipesList($('#rq') ? $('#rq').value : n))); };
+  modal(`<div class="hd"><h3>📖 الريسبيهات</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <input id="rq" placeholder="دوّر بالاسم عربي أو إنجليزي" value="${esc(q)}" autocomplete="off"><div id="rl" style="margin-top:10px"></div>`);
+  $('#rq').addEventListener('input', show); show();
 }
 
 function slotOptions(d, sel, exclude) {
@@ -425,7 +477,7 @@ async function syncNow() {
       return authView('login', m + (n ? ' — عندك ' + n + ' عملية مستنية، هتتبعت أول ما تدخل' : ''));
     }
   }
-  S.syncing = false; render();
+  S.syncing = false; render(); loadRecipes();
 }
 addEventListener('online', () => { netBadge(); syncNow(); });
 addEventListener('offline', netBadge);
