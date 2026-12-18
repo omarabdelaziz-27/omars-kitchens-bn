@@ -137,7 +137,7 @@ $('#out').onclick = async () => {
     if (n && !navigator.onLine) return toast('عندك ' + n + ' عملية لسه متزامنتش. استنى النت يرجع قبل ما تخرج');
     call('logout', { token: S.tok }).catch(() => {}); REC.list = []; jset('bn_rec', null); store.set('bn_rec_at', ''); try { caches.delete('bn-rec-img'); } catch (e) {} S.tok = ''; store.set('bn_tok', ''); netBadge(); authView();
   }
-  else { store.set('bn_atok', ''); A.tok = ''; adminLogin(); }
+  else { store.set('bn_atok', ''); A.tok = ''; REC.list = []; jset('bn_rec', null); store.set('bn_rec_at', ''); try { caches.delete('bn-rec-img'); } catch (e) {} adminLogin(); }
 };
 
 const orphansOf = d => d.batches.filter(b => !d.slots.some(s => s.id === b.slot));
@@ -212,15 +212,16 @@ function slotView(id) {
 /* ===================== الريسبيهات ===================== */
 const REC = { list: jget('bn_rec') || [] };
 const recFor = item => { const n = norm(item); return REC.list.find(r => (r.items || []).some(x => norm(x) === n) || norm(r.name) === n); };
+const recAuth = () => BOOT.mode === 'admin' ? { atoken: A.tok } : { token: S.tok };
 async function loadRecipes(force) {
-  const tok = S.tok, at = Number(store.get('bn_rec_at') || 0);
+  const tok = BOOT.mode === 'admin' ? A.tok : S.tok, at = Number(store.get('bn_rec_at') || 0);
   if (!tok || (!force && REC.list.length && Date.now() - at < 3600e3)) return;
-  try { REC.list = await call('recipes', { token: tok }); jset('bn_rec', REC.list); store.set('bn_rec_at', String(Date.now())); } catch (e) {}
+  try { REC.list = await call('recipes', recAuth()); jset('bn_rec', REC.list); store.set('bn_rec_at', String(Date.now())); } catch (e) {}
 }
 async function recImg(f) {
   const key = new Request(location.origin + '/__rec_img__/' + encodeURIComponent(f));
   try { const c = await caches.open('bn-rec-img'); const h = await c.match(key); if (h) return await h.text(); } catch (e) {}
-  const r = await call('recImg', { token: S.tok, f }); const url = 'data:image/jpeg;base64,' + r.b64;
+  const r = await call('recImg', Object.assign(recAuth(), { f })); const url = 'data:image/jpeg;base64,' + r.b64;
   try { const c = await caches.open('bn-rec-img'); await c.put(key, new Response(url)); } catch (e) {}
   return url;
 }
@@ -527,10 +528,12 @@ function adminView() {
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
     <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(d.nowHM)} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
+    <button class="btn w rc" id="recb" style="margin-bottom:12px">📖 الريسبيهات</button>
     <div class="tabs">${tabs.map(t => `<button data-t="${t[0]}" class="${A.tab === t[0] ? 'on' : ''}">${esc(t[1])}</button>`).join('')}</div><div id="tab"></div>`;
   app.querySelectorAll('.brs button').forEach(b => b.onclick = () => { if (A.edit && !confirmLeave()) return; A.br = b.dataset.b; store.set('bn_abr', A.br); A.edit = null; A.fc = ''; adminView(); });
   app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (A.tab === 'lay' && b.dataset.t !== 'lay' && A.edit && !confirmLeave()) return; A.tab = b.dataset.t; adminView(); });
   $('#rf').onclick = adminLoad;
+  $('#recb').onclick = () => recipesList();
   ({ dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
 }
 const confirmLeave = () => { if (!A.dirty) return true; toast('احفظ التقسيمة أو دوس «إلغاء التعديلات» الأول'); return false; };
