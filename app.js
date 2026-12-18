@@ -35,6 +35,7 @@ const dayDiff = (a, b) => Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(
 const busy = (btn, on) => { if (btn) { btn.disabled = on; if (on) { btn.dataset.t = btn.textContent; btn.textContent = '…'; } else if (btn.dataset.t) btn.textContent = btn.dataset.t; } };
 const errBox = (id, m) => { const el = document.getElementById(id); if (el) { el.className = 'msg e'; el.textContent = m; el.hidden = false; } };
 const okBox = (id, m) => { const el = document.getElementById(id); if (el) { el.className = 'msg k'; el.textContent = m; el.hidden = false; } };
+const h12 = s => String(s == null ? '' : s).replace(/\b([01]\d|2[0-3]):([0-5]\d)\b/g, (m, h, mi) => { h = +h; return (h % 12 || 12) + ':' + mi + (h < 12 ? ' ص' : ' م'); });
 const tv = v => `<bdi dir="ltr">${esc(v)}°</bdi>`;
 const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); };
 const status = (b, today) => { const d = dayDiff(b.exp, today); return d < 0 ? 'r' : d <= 1 ? 'o' : ''; };
@@ -170,7 +171,7 @@ function unitView() {
   const lim = u.kind === 'freezer' ? `الرينج: ${d.settings.freezer_max}°م أو أقل` : `الرينج: من ${d.settings.fridge_min} لـ ${d.settings.fridge_max}°م`;
   const tc = d.settings.checks.map(c => {
     const rs = d.temps.filter(t => t.unit === u.id && t.check === c && (!t.date || t.date === d.today)); const t = rs[rs.length - 1];
-    return `<div class="tc ${t ? (t.ok === 'نعم' ? 'k' : 'r') : ''}">${esc(c)}<b>${t ? tv(t.value) : '—'}</b></div>`;
+    return `<div class="tc ${t ? (t.ok === 'نعم' ? 'k' : 'r') : ''}">${esc(h12(c))}<b>${t ? tv(t.value) : '—'}</b></div>`;
   }).join('');
   const map = fridgeHTML(u, bx => {
     const bs = d.batches.filter(b => b.slot === bx.id);
@@ -197,7 +198,7 @@ function slotView(id) {
   modal(`<div class="hd"><h3>${esc(sl.full)}</h3><button class="x" aria-label="إغلاق">×</button></div>
     ${bs.length ? bs.map((b, i) => { const h = homeOf(d.slots, b.item, b.slot); return `<div class="batch ${h.length ? 'w' : status(b, d.today)}"><div class="top"><b ${recFor(b.item) ? `class="rlink" data-rc="${esc(recFor(b.item).id)}"` : ''}>${esc(b.item)}${recFor(b.item) ? ' 📖' : ''}</b>${i === 0 && bs.length > 1 ? '<span class="fifo">استخدم الأول</span>' : ''}<span class="q">${esc(b.qty)} ${esc(b.uom)}</span>${b.pending ? '<span class="pill o">مستني مزامنة</span>' : ''}</div>
       ${h.length ? `<div class="hint" style="color:#6a3fa3;font-weight:700">⚠ مكانه الصح: ${esc(h[0].full)}</div>` : ''}
-      <div class="meta">${esc(b.cat)} · تحضير/استلام ${dmy(b.prep)} · انتهاء ${dmy(b.exp)} · <b>${leftTxt(b, d.today)}</b><br>سجّله: ${esc(b.by)} · ${esc(b.at)}</div>
+      <div class="meta">${esc(b.cat)} · تحضير/استلام ${dmy(b.prep)} · انتهاء ${dmy(b.exp)} · <b>${leftTxt(b, d.today)}</b><br>سجّله: ${esc(b.by)} · ${esc(h12(b.at))}</div>
       <div class="acts"><button class="btn" data-a="سحب" data-b="${esc(b.id)}">سحب</button><button class="btn r" data-a="هالك" data-b="${esc(b.id)}">هالك</button><button class="btn o" data-a="mv" data-b="${esc(b.id)}">نقل</button><button class="btn o" data-a="fix" data-b="${esc(b.id)}">تصحيح</button>${recFor(b.item) ? `<button class="btn rc" data-rc="${esc(recFor(b.item).id)}">📖 الريسبي</button>` : ''}</div></div>`; }).join('')
       : '<div class="empty">الخانة دي فاضية</div>'}
     <br><button class="btn w" id="addb">+ دخول صنف في الخانة دي</button>`);
@@ -339,7 +340,7 @@ function tempForm(u) {
   const def = past.length ? past[past.length - 1] : d.settings.checks[0];
   const fr = u.kind === 'freezer';
   modal(`<div class="hd"><h3>تسجيل الحرارة · ${esc(u.name)}</h3><button class="x" aria-label="إغلاق">×</button></div>
-    <label for="tk">ميعاد القراءة</label><select id="tk">${d.settings.checks.map(c => `<option ${c === def ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+    <label for="tk">ميعاد القراءة</label><select id="tk">${d.settings.checks.map(c => `<option value="${esc(c)}" ${c === def ? 'selected' : ''}>${esc(h12(c))}</option>`).join('')}</select>
     <label for="tv">درجة الحرارة °م</label>
     <div class="row"><select id="ts" style="flex:0 0 76px" aria-label="الإشارة"><option value="-" ${fr ? 'selected' : ''}>−</option><option value="+" ${fr ? '' : 'selected'}>+</option></select><input id="tv" inputmode="decimal" dir="ltr"></div>
     <div class="hint">${fr ? `لازم تكون ${d.settings.freezer_max}°م أو أقل` : `لازم تكون من ${d.settings.fridge_min} لـ ${d.settings.fridge_max}°م`}</div>
@@ -448,7 +449,7 @@ function rejView() {
   const r = jget('bn_rej') || [];
   modal(`<div class="hd"><h3>عمليات اترفضت وقت المزامنة</h3><button class="x" aria-label="إغلاق">×</button></div>
     <p class="hint">العمليات دي اتعملت وانت أوفلاين، والشيت رفضها (مثلاً الصنف كان اتسحب من شيف تاني). مااتسجلتش، فلو لسه محتاجها اعملها تاني.</p>
-    ${r.map(o => `<div class="batch r"><div class="top"><b>${esc(({ addBatch: 'دخول', takeOut: o.p.type || 'سحب', relocate: 'نقل', correct: 'تصحيح', temp: 'حرارة' })[o.a] || o.a)}</b><span class="q">${esc(o.p.item || o.p.value || '')}</span></div><div class="meta">${esc(o.at)} · السبب: ${esc(o.err)}</div></div>`).join('')}
+    ${r.map(o => `<div class="batch r"><div class="top"><b>${esc(({ addBatch: 'دخول', takeOut: o.p.type || 'سحب', relocate: 'نقل', correct: 'تصحيح', temp: 'حرارة' })[o.a] || o.a)}</b><span class="q">${esc(o.p.item || o.p.value || '')}</span></div><div class="meta">${esc(h12(o.at))} · السبب: ${esc(o.err)}</div></div>`).join('')}
     <button class="btn w" id="rejok">تمام، فهمت</button>`);
   $('#rejok').onclick = () => { jset('bn_rej', []); closeM(); netBadge(); };
 }
@@ -527,7 +528,7 @@ function adminView() {
   const tabs = [['dash', 'الداشبورد'], ['map', 'التلاجات'], ['req', 'الموافقات' + (reqs.length ? ' (' + reqs.length + ')' : '')], ['users', 'الشيفات'], ['lay', 'التقسيمة'], ['log', 'السجل']];
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
-    <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(d.nowHM)} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
+    <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(h12(d.nowHM))} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
     <button class="btn w rc" id="recb" style="margin-bottom:12px">📖 الريسبيهات</button>
     <div class="tabs">${tabs.map(t => `<button data-t="${t[0]}" class="${A.tab === t[0] ? 'on' : ''}">${esc(t[1])}</button>`).join('')}</div><div id="tab"></div>`;
   app.querySelectorAll('.brs button').forEach(b => b.onclick = () => { if (A.edit && !confirmLeave()) return; A.br = b.dataset.b; store.set('bn_abr', A.br); A.edit = null; A.fc = ''; adminView(); });
@@ -545,7 +546,7 @@ function dashTab() {
   const wrong = X.batches.filter(b => homeOf(X.slots, b.item, b.slot).length);
   const orph = X.batches.filter(b => !X.slots.some(s => s.id === b.slot));
   const tt = X.temps.filter(x => x.date === t);
-  const missing = []; X.units.forEach(u => d.settings.checks.forEach(c => { if (c <= d.nowHM && !tt.some(x => x.unit === u.id && x.check === c)) missing.push(u.name + ' · ' + c); }));
+  const missing = []; X.units.forEach(u => d.settings.checks.forEach(c => { if (c <= d.nowHM && !tt.some(x => x.unit === u.id && x.check === c)) missing.push(u.name + ' · ' + h12(c)); }));
   const outR = X.temps.filter(x => x.ok === 'لا');
   const place = b => { const s = X.slots.find(x => x.id === b.slot); return s ? s.full : b.slotName + ' (اتشالت)'; };
   const bl = (arr, empty, extra) => arr.length ? `<div class="list">${arr.map(b => `<div class="li"><b class="grow">${esc(b.item)}</b><span>${esc(b.qty)} ${esc(b.uom)}</span>${extra ? extra(b) : `<span class="pill ${status(b, t)}">${leftTxt(b, t)}</span>`}<div class="s">${esc(place(b))} · سجّله ${esc(b.by)}</div></div>`).join('')}</div>` : `<div class="list"><div class="empty">${empty}</div></div>`;
@@ -558,10 +559,10 @@ function dashTab() {
     <h2>بينتهي النهارده أو بكره — يستخدم الأول</h2>${bl(soon, 'مفيش ✔')}
     <h2>في غير مكانه</h2>${bl(wrong, 'كل الأصناف في أماكنها ✔', b => `<span class="pill w">مكانه: ${esc(homeOf(X.slots, b.item, b.slot)[0].full)}</span>`)}
     ${orph.length ? `<h2>أصناف من غير مكان (خانتها اتشالت)</h2>${bl(orph, '', b => '<span class="pill w">محتاج يتنقل</span>')}` : ''}
-    <h2>حرارة النهارده</h2><div class="scroll"><table><tr><th>الوحدة</th>${d.settings.checks.map(c => `<th>${esc(c)}</th>`).join('')}</tr>
+    <h2>حرارة النهارده</h2><div class="scroll"><table><tr><th>الوحدة</th>${d.settings.checks.map(c => `<th>${esc(h12(c))}</th>`).join('')}</tr>
       ${X.units.map(u => `<tr><td>${esc(u.name)}</td>${d.settings.checks.map(c => { const rs = tt.filter(x => x.unit === u.id && x.check === c), x = rs[rs.length - 1];
         return x ? `<td class="${x.ok === 'نعم' ? 'k' : 'r'}">${tv(x.value)}<br><small>${esc(x.by)}</small></td>` : `<td class="${c <= d.nowHM ? 'r' : 'm'}">${c <= d.nowHM ? 'ناقصة' : '—'}</td>`; }).join('')}</tr>`).join('')}</table></div>
-    ${outR.length ? `<h2>قراءات برا الرينج (7 أيام)</h2><div class="list">${outR.slice().reverse().map(x => `<div class="li"><b class="grow">${esc(x.unitName)} · ${tv(x.value)}م</b><span>${dmy(x.date)} ${esc(x.check)}</span><div class="s">${esc(x.by)} · الإجراء: ${esc(x.action)}</div></div>`).join('')}</div>` : ''}`;
+    ${outR.length ? `<h2>قراءات برا الرينج (7 أيام)</h2><div class="list">${outR.slice().reverse().map(x => `<div class="li"><b class="grow">${esc(x.unitName)} · ${tv(x.value)}م</b><span>${dmy(x.date)} ${esc(h12(x.check))}</span><div class="s">${esc(x.by)} · الإجراء: ${esc(x.action)}</div></div>`).join('')}</div>` : ''}`;
 }
 
 function mapTab() {
@@ -582,7 +583,7 @@ function reqTab(reqs) {
   const bn = id => (A.d.layout.find(b => b.id === id) || {}).name || id;
   $('#tab').innerHTML = (ren > 1 ? `<button class="btn w" id="all">موافقة على كل التجديدات (${ren})</button><br><br>` : '') +
     (lst.length ? `<div class="list">${lst.map(u => `<div class="li"><b class="grow">${esc(u.name)}</b><span class="pill">${esc(bn(u.branch))}</span><span class="pill o">${esc(u.request || ST[u.status])}</span>
-      <div class="s">${esc(u.username)} · سجّل ${esc(u.createdAt)}</div>
+      <div class="s">${esc(u.username)} · سجّل ${esc(h12(u.createdAt))}</div>
       <div class="acts" style="width:100%"><button class="btn" data-op="approve" data-id="${esc(u.id)}">موافقة</button><button class="btn r" data-op="reject" data-id="${esc(u.id)}">رفض</button></div></div>`).join('')}</div>`
       : '<div class="list"><div class="empty">مفيش طلبات مستنية ✔</div></div>') +
     `<p class="hint">الطلبات هنا للفرعين. الموافقة صالحة لحد آخر الشهر، ويوم 1 في كل شهر الكل بيتوقف لحد ما توافق على التجديد.</p>`;
@@ -594,7 +595,7 @@ function usersTab() {
   const X = AB();
   $('#tab').innerHTML = X.users.length ? `<div class="list">${X.users.map(u => `<div class="li"><b class="grow">${esc(u.name)}</b>
     <span class="pill ${u.status === 'active' ? 'k' : u.status === 'disabled' || u.status === 'rejected' ? 'r' : 'o'}">${esc(ST[u.status] || u.status)}</span>
-    <div class="s">${esc(u.username)}${u.validUntil ? ' · صالح لحد ' + esc(u.validUntil) : ''}${u.decidedAt ? ' · آخر قرار ' + esc(u.decidedAt) : ''}</div>
+    <div class="s">${esc(u.username)}${u.validUntil ? ' · صالح لحد ' + esc(u.validUntil) : ''}${u.decidedAt ? ' · آخر قرار ' + esc(h12(u.decidedAt)) : ''}</div>
     <div class="acts" style="width:100%">${u.status === 'active' || u.status === 'renewal' ? `<button class="btn r" data-op="disable" data-id="${esc(u.id)}">إيقاف</button>` : ''}
       ${u.status === 'disabled' || u.status === 'rejected' ? `<button class="btn" data-op="approve" data-id="${esc(u.id)}">تفعيل للشهر ده</button>` : ''}
       <button class="btn o" data-log="${esc(u.name)}">سجله</button></div></div>`).join('')}</div>` : `<div class="list"><div class="empty">لسه مفيش شيفات مسجلين في ${esc(X.br.name)}</div></div>`;
@@ -682,11 +683,11 @@ function logTab() {
   const types = ['دخول', 'سحب', 'هالك', 'نقل', 'تصحيح', 'حرارة'];
   const draw = () => {
     let rows = X.moves.map(m => ({ at: m.at, by: m.by, type: m.type, main: `${m.item} · ${m.qty} ${m.uom}`, sub: m.slotName + (m.note ? ' · ' + m.note : ''), bad: /غير مكانه/.test(m.note) }))
-      .concat(X.temps.map(t => ({ at: t.at, by: t.by, type: 'حرارة', main: `${t.unitName} · \u2066${t.value}°\u2069م (${t.check})${t.kind === 'تصحيح' ? ' · تصحيح' : ''}`, sub: t.ok === 'لا' ? 'برا الرينج · ' + t.action : (t.action || ''), bad: t.ok === 'لا' })));
+      .concat(X.temps.map(t => ({ at: t.at, by: t.by, type: 'حرارة', main: `${t.unitName} · \u2066${t.value}°\u2069م (${h12(t.check)})${t.kind === 'تصحيح' ? ' · تصحيح' : ''}`, sub: t.ok === 'لا' ? 'برا الرينج · ' + t.action : (t.action || ''), bad: t.ok === 'لا' })));
     if (A.fc) rows = rows.filter(r => r.by === A.fc);
     if (A.ft) rows = rows.filter(r => r.type === A.ft);
     rows.sort((a, b) => a.at < b.at ? 1 : -1);
-    $('#lg').innerHTML = rows.length ? rows.slice(0, 300).map(r => `<div class="li"><span class="pill ${r.type === 'هالك' || r.bad ? 'r' : r.type === 'تصحيح' || r.type === 'نقل' ? 'o' : r.type === 'دخول' ? 'k' : ''}">${esc(r.type)}</span><b class="grow">${esc(r.main)}</b><span style="font-size:12px;color:var(--mut)">${esc(r.at)}</span><div class="s">${esc(r.by)}${r.sub ? ' · ' + esc(r.sub) : ''}</div></div>`).join('') : '<div class="empty">مفيش حركات بالفلتر ده</div>';
+    $('#lg').innerHTML = rows.length ? rows.slice(0, 300).map(r => `<div class="li"><span class="pill ${r.type === 'هالك' || r.bad ? 'r' : r.type === 'تصحيح' || r.type === 'نقل' ? 'o' : r.type === 'دخول' ? 'k' : ''}">${esc(r.type)}</span><b class="grow">${esc(r.main)}</b><span style="font-size:12px;color:var(--mut)">${esc(h12(r.at))}</span><div class="s">${esc(r.by)}${r.sub ? ' · ' + esc(r.sub) : ''}</div></div>`).join('') : '<div class="empty">مفيش حركات بالفلتر ده</div>';
   };
   $('#tab').innerHTML = `<div class="row"><div><label for="fc">الشيف</label><select id="fc"><option value="">الكل</option>${chefs.map(c => `<option ${c === A.fc ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
     <div><label for="ft">نوع الحركة</label><select id="ft"><option value="">الكل</option>${types.map(c => `<option ${c === A.ft ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div><br>
