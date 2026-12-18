@@ -226,7 +226,8 @@ async function recImg(f) {
 }
 const fmtQ = v => { const n = Number(v); return isNaN(n) || v === '' || v == null ? esc(v) : String(Math.round(n * 1000) / 1000); };
 function recipeView(id, back) {
-  const r = REC.list.find(x => x.id === id); if (!r) return toast('الريسبي مش متاح لسه، افتح الأبلكيشن وانت على النت');
+  let r = REC.list.find(x => x.id === id); if (!r) return toast('الريسبي مش متاح لسه، افتح الأبلكيشن وانت على النت');
+  r = Object.assign({}, r); if (!r.main && (r.steps || []).length) { r.main = r.steps[0]; r.steps = r.steps.slice(1); }
   const chip = (k, v) => v && v !== '-' && v !== 'None' ? `<span class="pill">${k}: <b><bdi>${esc(String(v).replace(/\s*Mins?\b/i, ' دقيقة').replace(/One\s*Pat[cs]?h?n?\b/i, 'باتش واحد'))}</bdi></b></span>` : '';
   const life = r.life != null && r.life !== '' ? r.life + ' ' + (String(r.lifeUnit).replace(/Days?/i, 'يوم')) : '';
   modal(`<div class="hd"><h3>📖 ${esc(r.name)}${r.items && r.items[0] ? `<br><small style="font-weight:400;color:var(--mut)">${esc(r.items[0])}</small>` : ''}</h3><button class="x" aria-label="إغلاق">×</button></div>
