@@ -378,21 +378,50 @@ let R = null;
 async function recvStart() {
   if (!RV.items.length) { toast('بيحمّل الأصناف…'); await loadItems(true); }
   if (!RV.items.length) return toast(navigator.onLine ? 'لسه مفيش أصناف استلام في السيستم' : 'افتح الاستلام مرة وانت على النت عشان الأصناف تتحمل');
-  R = { id: 'R' + rid(), supplier: '', invoice: '', photos: [], lines: [] };
+  R = { id: 'R' + rid(), supplier: '', invoice: '', photos: [], lines: [], removed: [] };
   recvView();
 }
 const sups = () => [...new Set(RV.items.map(i => i.supplier).filter(Boolean))].sort();
+const tRule = i => String(i && i.temp || '-');
+const isVeg = i => !i || /HERBS|FRUIT|VEG/i.test(String(i.section || ''));
+const itemOf = id => RV.items.find(x => x.id === id);
+function lineMissing(l) {
+  const i = itemOf(l.item), m = [];
+  if (!(num(l.qty) > 0)) m.push('الكمية');
+  if (i && (tRule(i) === 'frozen' || tRule(i) === 'chilled') && (l.temp === '' || l.temp == null)) m.push('الحرارة');
+  if (!l.expiry && !isVeg(i)) m.push('الصلاحية');
+  if (l.reject && String(l.note || '').trim().length < 3) m.push('سبب الرفض');
+  return m;
+}
+async function readInv() {
+  const ph = R.photos.find(x => x.kind === 'inv'); if (!ph) return toast('صوّر الفاتورة الأول');
+  if (!navigator.onLine) return toast('قراءة الفاتورة محتاجة نت');
+  const btn = $('#rdinv'); btn.disabled = true; btn.textContent = '⏳ بيقرا الفاتورة…';
+  try {
+    const r = await call('readInvoice', { token: S.tok, b64: ph.b64, supplier: R.supplier });
+    if (!R.invoice && r.invoice) R.invoice = r.invoice;
+    if (!R.supplier && r.supplier) { const tk = x => norm(x).toLowerCase().replace(/[()\-–.,]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !/^(لل|ال)?(توريدات|تجارة|شركة|للتوريدات|العمومية)$/.test(w)); const rt = tk(r.supplier); const m = sups().map(x => [x, tk(x).filter(w => rt.includes(w)).length]).sort((a, b) => b[1] - a[1]).filter(x => x[1] >= 1)[0]?.[0]; R.supplier = m || r.supplier; if (!m) R.other = true; }
+    R.lines = R.lines.filter(l => !l.fromOcr);
+    r.lines.forEach(x => { const i = itemOf(x.item);
+      R.lines.push({ item: i ? i.id : '', name: x.text, label: i ? (i.ar || i.name) : x.text, unit: i ? i.unit : x.unit, qty: x.qty === '' ? '' : String(x.qty), temp: '', expiry: '', brand: i ? (i.brand || '') : '', reject: false, note: '', fromOcr: 1, ocrQty: x.qty, ocrItem: x.item || '', ocrText: x.text, sure: x.sure }); });
+    toast(`اتقرا ${r.lines.length} صنف — راجعهم وكمّل الناقص`);
+  } catch (e) { toast(e === OFFLINE ? 'مفيش نت' : String(e)); }
+  recvView();
+}
 function recvView() {
   const it = R.supplier || R.other ? (sups().includes(R.supplier) ? RV.items.filter(i => i.supplier === R.supplier) : RV.items) : [];
+  const hasInv = R.photos.some(p => p.kind === 'inv');
   modal(`<div class="hd"><h3>📦 استلام بضاعة</h3><button class="x" aria-label="إغلاق">×</button></div>
-    <label for="rsup">المورد</label><select id="rsup"><option value="">— اختار المورد —</option>${sups().map(s => `<option ${s === R.supplier ? 'selected' : ''}>${esc(s)}</option>`).join('')}<option value="*" ${R.supplier && !sups().includes(R.supplier) ? 'selected' : ''}>مورد تاني…</option></select>
+    <label for="rsup">المورد</label><select id="rsup"><option value="">— اختار المورد —</option>${sups().map(s => `<option ${s === R.supplier ? 'selected' : ''}>${esc(s)}</option>`).join('')}<option value="*" ${R.supplier && !sups().includes(R.supplier) || R.other ? 'selected' : ''}>مورد تاني…</option></select>
     ${R.supplier && !sups().includes(R.supplier) || R.other ? `<input id="rsupo" placeholder="اسم المورد" value="${esc(R.supplier)}">` : ''}
     <label for="rinv">رقم الفاتورة</label><input id="rinv" value="${esc(R.invoice)}" inputmode="numeric" dir="ltr">
     <label>الصور (الفاتورة إجباري)</label>
     <div class="phs">${R.photos.map((p, i) => `<div class="ph"><img src="data:image/jpeg;base64,${p.b64}" alt=""><small>${p.kind === 'inv' ? 'فاتورة' : 'بضاعة'}</small><button class="x" data-rp="${i}" aria-label="شيل">×</button></div>`).join('')}</div>
     <div class="row"><button class="btn o" id="pinv">🧾 صوّر الفاتورة</button><button class="btn o" id="pgd">📦 صوّر البضاعة</button></div>${camInput('rcam')}
+    ${hasInv ? `<button class="btn w rc" id="rdinv" style="margin-top:10px">🤖 اقرا الفاتورة واملا الأصناف</button><p class="hint">السيستم بيقرا الأصناف والكميات من الصورة، وإنت تراجعهم وتعدّل اللي غلط.</p>` : ''}
     <h4 class="rh">الأصناف المستلمة (${R.lines.length})</h4>
-    <div class="list">${R.lines.length ? R.lines.map((l, i) => `<div class="li"><b class="grow">${esc(l.label)}</b><span>${esc(l.qty)} ${esc(l.unit || '')}</span>${l.reject || l.tBad ? '<span class="pill r">مرفوض</span>' : ''}${l.bBad ? '<span class="pill o">براند مختلف</span>' : ''}<button class="mini" data-rl="${i}">شيل</button></div>`).join('') : '<div class="empty">لسه ماضفتش أصناف</div>'}</div>
+    <div class="list">${R.lines.length ? R.lines.map((l, i) => { const miss = lineMissing(l), ed = l.fromOcr && (String(num(l.qty)) !== String(num(l.ocrQty)) || (l.item || '') !== (l.ocrItem || ''));
+      return `<button class="li kli" data-el="${i}"><b class="grow">${esc(l.label)}</b><span dir="ltr">${esc(l.qty || '?')} ${esc(l.unit || '')}</span>${l.fromOcr ? '<span class="pill">🤖</span>' : ''}${ed ? '<span class="pill o">اتعدّل</span>' : ''}${!l.item ? '<span class="pill w">مش في الليستة</span>' : ''}${l.reject || l.tBad ? '<span class="pill r">مرفوض</span>' : ''}${l.bBad ? '<span class="pill o">براند مختلف</span>' : ''}${miss.length ? `<div class="s" style="color:#b3261e">ناقص: ${miss.join('، ')} — دوس هنا وكمّل</div>` : (l.fromOcr ? `<div class="s">الفاتورة: ${esc(l.ocrText)} = ${esc(l.ocrQty === '' ? '?' : l.ocrQty)}</div>` : '')}</button>`; }).join('') : '<div class="empty">لسه ماضفتش أصناف</div>'}</div>
     ${R.supplier || R.other ? `<label for="rq2">ضيف صنف${sups().includes(R.supplier) ? ' من ' + esc(R.supplier) : ''}</label><input id="rq2" placeholder="دوّر بالاسم" autocomplete="off"><div id="ril" class="ril"></div>` : '<p class="hint">اختار المورد الأول عشان تظهر أصنافه.</p>'}
     <div id="am" hidden></div><div style="height:12px"></div><button class="btn w" id="go">حفظ الاستلام</button>`);
   const keep = () => { R.invoice = $('#rinv').value; if ($('#rsupo')) R.supplier = $('#rsupo').value.trim(); };
@@ -400,35 +429,42 @@ function recvView() {
   let kind = 'inv';
   $('#pinv').onclick = () => { keep(); kind = 'inv'; $('#rcam').click(); };
   $('#pgd').onclick = () => { keep(); kind = 'goods'; $('#rcam').click(); };
-  $('#rcam').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { if (R.photos.length >= 6) throw 'أقصى حاجة 6 صور'; R.photos.push({ kind, b64: await shrinkImg(f, 1100, 0.6) }); recvView(); } catch (m) { errBox('am', m); } };
+  $('#rcam').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { if (R.photos.length >= 6) throw 'أقصى حاجة 6 صور'; R.photos.push({ kind, b64: await shrinkImg(f, kind === 'inv' ? 1600 : 1100, kind === 'inv' ? 0.75 : 0.6) }); recvView(); } catch (m) { errBox('am', m); } };
+  if ($('#rdinv')) $('#rdinv').onclick = () => { keep(); readInv(); };
   $('#sheet').querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { keep(); R.photos.splice(+b.dataset.rp, 1); recvView(); });
-  $('#sheet').querySelectorAll('[data-rl]').forEach(b => b.onclick = () => { keep(); R.lines.splice(+b.dataset.rl, 1); recvView(); });
+  $('#sheet').querySelectorAll('[data-el]').forEach(b => b.onclick = () => { keep(); lineForm(+b.dataset.el); });
   if ($('#rq2')) {
     const show = () => { const n = norm($('#rq2').value).toLowerCase();
       $('#ril').innerHTML = it.filter(i => !n || norm(i.ar + ' ' + i.name).toLowerCase().includes(n)).slice(0, 40).map(i => `<button class="rii" data-it="${esc(i.id)}">${i.img ? `<img data-f="${esc(i.img)}" alt="">` : '<span class="noimg"></span>'}<span><b>${esc(i.ar || i.name)}</b><small>${esc(i.name)}${i.brand ? ' · ' + esc(i.brand) : ''}</small></span></button>`).join('') || '<div class="empty">مفيش</div>';
       lazyImgs($('#ril'));
-      $('#ril').querySelectorAll('[data-it]').forEach(b => b.onclick = () => { keep(); lineForm(RV.items.find(x => x.id === b.dataset.it)); }); };
+      $('#ril').querySelectorAll('[data-it]').forEach(b => b.onclick = () => { keep(); const i = itemOf(b.dataset.it); R.lines.push({ item: i.id, label: i.ar || i.name, unit: i.unit, qty: '', temp: '', expiry: '', brand: i.brand || '', reject: false, note: '' }); lineForm(R.lines.length - 1); }); };
     $('#rq2').addEventListener('input', show); show();
   }
-  $('#go').onclick = () => { keep(); try { doOp('recv', { id: R.id, supplier: R.supplier, invoice: R.invoice, photos: R.photos, lines: R.lines.map(l => ({ item: l.item, qty: l.qty, temp: l.temp, expiry: l.expiry, brand: l.brand, reject: l.reject, note: l.note })) }, 'الاستلام اتسجل ✔'); R = null; } catch (m) { errBox('am', m); } };
+  $('#go').onclick = () => { keep();
+    const bad = R.lines.map((l, i) => [l, lineMissing(l)]).filter(x => x[1].length);
+    if (bad.length) return errBox('am', `فيه ${bad.length} صنف ناقص بيانات: ${bad.slice(0, 3).map(x => x[0].label + ' (' + x[1].join('، ') + ')').join(' · ')}`);
+    try { doOp('recv', { id: R.id, supplier: R.supplier, invoice: R.invoice, photos: R.photos, removed: R.removed, lines: R.lines.map(l => ({ item: l.item, name: l.name || l.label, unit: l.unit, qty: l.qty, temp: l.temp, expiry: l.expiry, brand: l.brand, reject: l.reject, note: l.note, ocrQty: l.fromOcr ? l.ocrQty : '', ocrItem: l.fromOcr ? l.ocrItem : '', ocrText: l.fromOcr ? l.ocrText : '' })) }, 'الاستلام اتسجل ✔'); R = null; } catch (m) { errBox('am', m); } };
 }
-const tRule = i => String(i.temp || '-');
-const isVeg = i => /HERBS|FRUIT|VEG/i.test(String(i.section || ''));
-function lineForm(i) {
-  const rule = tRule(i), st = S.d.settings, fr = rule === 'frozen';
-  modal(`<div class="hd"><h3>${esc(i.ar || i.name)}</h3><button class="x" aria-label="إغلاق">×</button></div>
+function lineForm(idx) {
+  const l = R.lines[idx], i = itemOf(l.item), rule = tRule(i), st = S.d.settings, fr = rule === 'frozen';
+  const tv0 = String(l.temp || ''), neg = tv0.startsWith('-') || (fr && !tv0);
+  modal(`<div class="hd"><h3>${esc(l.label)}</h3><button class="x" aria-label="إغلاق">×</button></div>
     <button class="back" id="lbk">→ رجوع للاستلام</button>
-    ${i.img ? `<img class="rimg main" data-f="${esc(i.img)}" alt="" style="max-height:200px;object-fit:contain">` : ''}
-    <p class="m">${esc(i.name)}${i.code ? ' · كود ' + esc(i.code) : ''}${i.brand ? `<br>البراند المعتمد: <b>${esc(i.brand)}</b>` : ''}</p>
-    <label for="lq">الكمية المستلمة${i.unit ? ' (' + esc(i.unit) + ')' : ''}</label><input id="lq" inputmode="decimal" dir="ltr">
-    ${rule === 'frozen' || rule === 'chilled' ? `<label for="lt">حرارة الشحنة °م</label><div class="row"><select id="lts" style="flex:0 0 76px" aria-label="الإشارة"><option value="-" ${fr ? 'selected' : ''}>−</option><option value="+" ${fr ? '' : 'selected'}>+</option></select><input id="lt" inputmode="decimal" dir="ltr"></div><div class="hint">${fr ? `لازم ${st.freezer_max}°م أو أبرد` : `لازم ${st.fridge_max}°م أو أقل`} — لو برا كده الصنف بيترفض</div>` : ''}
-    <label for="le">تاريخ الصلاحية${isVeg(i) ? ' (اختياري للخضار)' : ''}</label><input id="le" type="date">
-    <label for="lb">البراند اللي وصل</label><input id="lb" value="${esc(i.brand || '')}">
-    <label class="chk"><input type="checkbox" id="lr"> رفض الصنف</label>
-    <label for="ln">ملاحظة / سبب الرفض</label><input id="ln">
-    <div id="am" hidden></div><div style="height:12px"></div><button class="btn w" id="lgo">ضيف للاستلام</button>`);
+    ${i && i.img ? `<img class="rimg main" data-f="${esc(i.img)}" alt="" style="max-height:200px;object-fit:contain">` : ''}
+    ${l.fromOcr ? `<div class="msg k">🤖 في الفاتورة: <b>${esc(l.ocrText)}</b> = <b dir="ltr">${esc(l.ocrQty === '' ? '?' : l.ocrQty)}</b>${l.sure === false ? ' · مش متأكد، راجعه' : ''}<br><small>لو عدّلت، الشيف التنفيذي هيشوف القراءة وتعديلك.</small></div>` : ''}
+    ${i ? `<p class="m">${esc(i.name)}${i.code ? ' · كود ' + esc(i.code) : ''}${i.brand ? `<br>البراند المعتمد: <b>${esc(i.brand)}</b>` : ''}</p>` : `<div class="warn">الصنف ده مش في ليستة الاستلام. اربطه بصنف من الليستة لو هو نفسه:</div><input id="lmq" placeholder="دوّر في الليستة" autocomplete="off"><div id="lml" class="ril"></div>`}
+    <label for="lq">الكمية المستلمة${l.unit ? ' (' + esc(l.unit) + ')' : ''}</label><input id="lq" inputmode="decimal" dir="ltr" value="${esc(l.qty)}">
+    ${rule === 'frozen' || rule === 'chilled' ? `<label for="lt">حرارة الشحنة °م</label><div class="row"><select id="lts" style="flex:0 0 76px" aria-label="الإشارة"><option value="-" ${neg ? 'selected' : ''}>−</option><option value="+" ${neg ? '' : 'selected'}>+</option></select><input id="lt" inputmode="decimal" dir="ltr" value="${esc(tv0.replace('-', ''))}"></div><div class="hint">${fr ? `لازم ${st.freezer_max}°م أو أبرد` : `لازم ${st.fridge_max}°م أو أقل`} — لو برا كده الصنف بيترفض</div>` : ''}
+    <label for="le">تاريخ الصلاحية${isVeg(i) ? ' (اختياري)' : ''}</label><input id="le" type="date" value="${esc(l.expiry || '')}">
+    ${i ? `<label for="lb">البراند اللي وصل</label><input id="lb" value="${esc(l.brand || '')}">` : ''}
+    <label class="chk"><input type="checkbox" id="lr" ${l.reject ? 'checked' : ''}> رفض الصنف</label>
+    <label for="ln">ملاحظة / سبب الرفض</label><input id="ln" value="${esc(l.note || '')}">
+    <div id="am" hidden></div><div style="height:12px"></div>
+    <div class="row"><button class="btn w" id="lgo">حفظ الصنف</button><button class="btn r" id="ldel">شيل</button></div>`);
   lazyImgs($('#sheet'));
   $('#lbk').onclick = recvView;
+  if ($('#lmq')) { const sh = () => { const n = norm($('#lmq').value).toLowerCase(); $('#lml').innerHTML = RV.items.filter(x => n && norm(x.ar + ' ' + x.name).toLowerCase().includes(n)).slice(0, 12).map(x => `<button class="rii" data-m="${esc(x.id)}"><span><b>${esc(x.ar || x.name)}</b><small>${esc(x.name)}</small></span></button>`).join(''); $('#lml').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const x = itemOf(b.dataset.m); Object.assign(l, { item: x.id, label: x.ar || x.name, unit: x.unit, brand: x.brand || '' }); lineForm(idx); }); }; $('#lmq').addEventListener('input', sh); }
+  $('#ldel').onclick = () => { if (l.fromOcr) R.removed.push({ ocrText: l.ocrText, ocrQty: l.ocrQty, ocrItem: l.ocrItem }); R.lines.splice(idx, 1); recvView(); };
   $('#lgo').onclick = () => {
     try {
       const qty = num($('#lq').value); if (!(qty > 0)) throw 'اكتب الكمية';
@@ -436,11 +472,11 @@ function lineForm(i) {
       if ($('#lt')) { const raw = $('#lt').value.replace('-', '').trim(); if (raw === '' || isNaN(num(raw))) throw 'اكتب حرارة الشحنة'; temp = ($('#lts').value === '-' ? '-' : '') + raw; const v = num(temp); tBad = rule === 'frozen' ? v > st.freezer_max : v > st.fridge_max; }
       const expiry = $('#le').value; if (!expiry && !isVeg(i)) throw 'اكتب تاريخ الصلاحية';
       if (expiry && expiry < todayLocal()) throw 'تاريخ الصلاحية فات! ارفض الصنف أو صحّح التاريخ';
-      const brand = $('#lb').value.trim(), nb = x => norm(x).toLowerCase().replace(/[\s\-_.()]/g, '');
-      const bBad = !!i.brand && !(brand && (nb(brand).includes(nb(i.brand)) || nb(i.brand).includes(nb(brand))));
+      const brand = $('#lb') ? $('#lb').value.trim() : '', nb = x => norm(x).toLowerCase().replace(/[\s\-_.()]/g, '');
+      const bBad = !!(i && i.brand) && !(brand && (nb(brand).includes(nb(i.brand)) || nb(i.brand).includes(nb(brand))));
       const reject = $('#lr').checked, note = $('#ln').value.trim();
       if ((reject || tBad) && note.length < 3) throw tBad ? 'الحرارة برا الرينج والصنف هيترفض — اكتب السبب/الإجراء' : 'اكتب سبب الرفض';
-      R.lines.push({ item: i.id, label: i.ar || i.name, unit: i.unit, qty: String(qty), temp, expiry, brand, reject, note, tBad, bBad });
+      Object.assign(l, { qty: String(qty), temp, expiry, brand, reject, note, tBad, bBad });
       recvView();
     } catch (m) { errBox('am', m); }
   };
@@ -511,10 +547,10 @@ function recvTab() {
   const X = AB(), rs = (A.d.recv || []).filter(r => r.branch === A.br);
   const g = {}; rs.forEach(r => { (g[r.rcpt] = g[r.rcpt] || []).push(r); });
   const keys = Object.keys(g).sort((a, b) => g[a][0].at < g[b][0].at ? 1 : -1);
-  $('#tab').innerHTML = keys.length ? keys.map(k => { const L = g[k], h = L[0], rej = L.filter(l => l.result === 'مرفوض').length, bb = L.filter(l => l.brandOk === 'لا').length, ph = String(h.photos || '').split('|').map(x => x.trim()).filter(Boolean);
-    return `<div class="card rcv"><div class="top"><b>${esc(h.supplier)}</b>${rej ? `<span class="pill r">${rej} مرفوض</span>` : ''}${bb ? `<span class="pill o">${bb} براند مختلف</span>` : ''}${!rej && !bb ? '<span class="pill k">سليم</span>' : ''}</div>
+  $('#tab').innerHTML = keys.length ? keys.map(k => { const L = g[k], h = L[0], rej = L.filter(l => l.result === 'مرفوض').length, bb = L.filter(l => l.brandOk === 'لا').length, edc = L.filter(l => l.edited === 'نعم').length, ph = String(h.photos || '').split('|').map(x => x.trim()).filter(Boolean);
+    return `<div class="card rcv"><div class="top"><b>${esc(h.supplier)}</b>${rej ? `<span class="pill r">${rej} مرفوض</span>` : ''}${bb ? `<span class="pill o">${bb} براند مختلف</span>` : ''}${edc ? `<span class="pill w">🤖 ${edc} تعديل على القراءة</span>` : ''}${!rej && !bb ? '<span class="pill k">سليم</span>' : ''}</div>
       <div class="s">${dmy(h.date)} · ${esc(h12(h.at.slice(11)))} · ${esc(h.by)}${h.invoice ? ' · فاتورة ' + esc(h.invoice) : ''}</div>
-      <table class="rt">${L.map(l => `<tr class="${l.result === 'مرفوض' ? 'bad' : ''}"><td>${esc(l.itemName)}${l.note ? `<br><small>${esc(l.note)}</small>` : ''}</td><td dir="ltr">${esc(l.qty)} ${esc(l.unit)}</td><td>${l.temp !== '' ? `<bdi dir="ltr" class="${l.tempOk === 'لا' ? 'tr' : ''}">${esc(l.temp)}°</bdi>` : ''}</td><td>${l.expiry ? dmy(l.expiry) : ''}${l.brandOk === 'لا' ? `<br><small class="tr">${esc(l.brand || 'من غير براند')}</small>` : ''}</td></tr>`).join('')}</table>
+      <table class="rt">${L.map(l => `<tr class="${l.result === 'مرفوض' ? 'bad' : ''}"><td>${esc(l.itemName)}${l.note ? `<br><small>${esc(l.note)}</small>` : ''}${l.edited === 'نعم' ? `<br><small class="tro">🤖 الفاتورة: ${esc(l.ocr)}${l.result === 'شاله الشيف' ? ' · الشيف شاله' : ' · الشيف عدّل'}</small>` : ''}</td><td dir="ltr">${esc(l.qty)} ${esc(l.unit)}</td><td>${l.temp !== '' ? `<bdi dir="ltr" class="${l.tempOk === 'لا' ? 'tr' : ''}">${esc(l.temp)}°</bdi>` : ''}</td><td>${l.expiry ? dmy(l.expiry) : ''}${l.brandOk === 'لا' ? `<br><small class="tr">${esc(l.brand || 'من غير براند')}</small>` : ''}</td></tr>`).join('')}</table>
       ${ph.length ? `<div class="row">${ph.map((f, i) => `<button class="mini" data-img="${esc(f)}">${/_g\.jpg$/.test(f) ? '📦 بضاعة' : '🧾 فاتورة'} ${i + 1}</button>`).join('')}</div>` : ''}</div>`; }).join('') : '<div class="list"><div class="empty">مفيش استلام في آخر 30 يوم</div></div>';
   $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'صورة الاستلام'));
 }
