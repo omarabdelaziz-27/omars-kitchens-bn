@@ -258,12 +258,15 @@ function recipeView(id, back) {
 }
 const rq = v => { if (!isFinite(v)) return ''; const a = Math.abs(v); return a === 0 ? '0' : String(a >= 100 ? Math.round(v) : a >= 10 ? Math.round(v * 10) / 10 : a >= 1 ? Math.round(v * 100) / 100 : Number(v.toPrecision(3))); };
 const gHint = (v, u) => /كيلو|kg/i.test(u || '') && v > 0 && v < 1 ? ` <small class="og" style="text-decoration:none">= ${rq(v * 1000)} جرام</small>` : '';
+const SC = { get(id) { const o = jget('bn_scale'); return o && o.d === todayLocal() && o.r && o.r[id] ? o.r[id] : null; },
+  set(id, v) { let o = jget('bn_scale'); if (!o || o.d !== todayLocal()) o = { d: todayLocal(), r: {} }; if (v) o.r[id] = v; else delete o.r[id]; jset('bn_scale', o); } };
 function scaleUI(r) {
-  const ings = r.ings || []; let f = 1, why = '';
+  const ings = r.ings || [], sv = SC.get(r.id); let f = sv ? sv.f : 1, why = sv ? sv.why : '';
   const draw = () => {
+    SC.set(r.id, f !== 1 ? { f, why } : null);
     $('#ingbox').innerHTML = `<table class="rt ing">${ings.map((i, k) => { const q = Number(i[1]), ok = i[1] !== '' && i[1] != null && !isNaN(q);
       return `<tr data-k="${k}" class="${ok ? 'tap' : ''}"><td>${esc(i[0])}</td><td dir="ltr">${ok ? `<b class="${f !== 1 ? 'sc' : ''}">${rq(q * f)}</b>${gHint(q * f, i[2])}${f !== 1 ? `<small class="og">${rq(q)}</small>` : ''}` : esc(i[1] == null ? '' : i[1])}</td><td>${esc(i[2])}</td></tr>`; }).join('')}</table>`;
-    $('#sinfo').innerHTML = f !== 1 ? `<div class="msg k">متدرّج ${esc(why)} — كل الكميات <b>×${rq(f)}</b>${Number(r.yld) > 0 ? ` · اليلد بقى <b>${rq(Number(r.yld) * f)} كيلو</b>` : ''}</div>` : '';
+    $('#sinfo').innerHTML = f !== 1 ? `<div class="msg k">متدرّج ${esc(why)} — كل الكميات <b>×${rq(f)}</b>${Number(r.yld) > 0 ? ` · اليلد بقى <b>${rq(Number(r.yld) * f)} كيلو</b>` : ''}<br><small>التدريج ده على موبايلك بس، وبيرجع للريسبي الأصلي لوحده الساعة 12 بالليل.</small></div>` : '';
     $('#sreset').hidden = f === 1;
     $('#ingbox').querySelectorAll('tr.tap').forEach(tr => tr.onclick = () => ask(+tr.dataset.k));
   };
