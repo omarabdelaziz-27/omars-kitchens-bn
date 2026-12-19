@@ -153,13 +153,13 @@ function unitStats(u) {
 function homeView(note) {
   const d = S.d, orph = orphansOf(d);
   app.innerHTML = `${alertsHTML(d)}<h1>اختار التلاجة</h1><p class="m">${esc(d.me.branchName)} · أو امسح الـ QR اللي على باب التلاجة.</p>
-    <div class="acts4"><button class="act" id="rcvb">📦<span>استلام بضاعة</span></button><button class="act" id="recb">📖<span>الريسبيهات</span></button><button class="act" id="qzb">🎓<span>اختبار</span></button><button class="act" id="secb">📷<span>صور الأقسام${(() => { const m = SECTIONS.filter(x => !(d.photos || []).some(p => p.unit === x.id)).length; return m ? ` <b class="cnt">${m}</b>` : ' ✓'; })()}</span></button></div>
+    <div class="acts4"><button class="act" id="rcvb">📦<span>استلام بضاعة</span></button><button class="act" id="recb">📖<span>الريسبيهات</span></button><button class="act" id="qzb">🎓<span>اختبار</span></button><button class="act" id="ordb">🥬<span>طلبية خضار${(d.orders || []).some(o => o.status === 'مستني موافقة') ? ' <b class="cnt">⏳</b>' : ''}</span></button><button class="act" id="secb">📷<span>صور الأقسام${(() => { const m = SECTIONS.filter(x => !(d.photos || []).some(p => p.unit === x.id)).length; return m ? ` <b class="cnt">${m}</b>` : ' ✓'; })()}</span></button></div>
     ${note ? `<div class="warn">${esc(note)}</div>` : ''}
     ${orph.length ? `<div class="warn"><b>أصناف من غير مكان (${orph.length})</b><br>الخانات بتاعتها اتشالت من التقسيمة. انقلها لمكانها الجديد.${orph.map(b => `<div class="batch" style="margin-top:8px"><div class="top"><b>${esc(b.item)}</b><span class="q">${esc(b.qty)} ${esc(b.uom)}</span></div><div class="meta">كانت في: ${esc(b.slotName)}</div><div class="acts"><button class="btn" data-mv="${esc(b.id)}">نقل</button><button class="btn r" data-out="${esc(b.id)}">هالك</button></div></div>`).join('')}</div>` : ''}
     <div class="units">${d.units.map(u => { const s = unitStats(u); return `<button class="unit" data-u="${esc(u.id)}"><b>${esc(u.name)}</b><span class="en">${esc(u.en)}</span>
       <div class="pills"><span class="pill">${s.n} صنف</span>${s.r ? `<span class="pill r">${s.r} منتهي</span>` : ''}${s.o ? `<span class="pill o">${s.o} قرب ينتهي</span>` : ''}${s.w ? `<span class="pill w">${s.w} في غير مكانه</span>` : ''}
       <span class="pill ${s.t === d.settings.checks.length ? 'k' : ''}">الحرارة ${s.t}/${d.settings.checks.length}</span></div></button>`; }).join('')}</div>`;
-  $('#recb').onclick = () => recipesList(); $('#rcvb').onclick = recvStart; $('#qzb').onclick = quizStart; $('#secb').onclick = photosDay;
+  $('#recb').onclick = () => recipesList(); $('#rcvb').onclick = recvStart; $('#qzb').onclick = quizStart; $('#secb').onclick = photosDay; $('#ordb').onclick = orderStart;
   bindAlerts(d);
   app.querySelectorAll('.unit').forEach(b => b.onclick = () => { S.unit = b.dataset.u; S.note = ''; unitView(); window.scrollTo(0, 0); });
   app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveForm(d.batches.find(x => x.id === b.dataset.mv)));
@@ -383,6 +383,82 @@ function photosDay() {
   };
 }
 
+/* ===================== طلبية الخضار ===================== */
+const VEG = () => RV.items.filter(i => /HERB|FRUIT|VEG/i.test(i.section || ''));
+const OST = { 'مستني موافقة': ['w', '⏳ مستنية موافقة الشيف عمر'], 'اتوافق': ['k', '✔ اتوافق عليها'], 'اترفض': ['r', '✖ اترفضت'], 'اتشال': ['r', 'اتشال'] };
+function groupOrders(L) { const g = {}; L.forEach(o => (g[o.id] = g[o.id] || []).push(o)); return Object.keys(g).map(k => g[k]).sort((a, b) => a[0].at < b[0].at ? 1 : -1); }
+let OQ = null;
+async function orderStart() {
+  if (!VEG().length) { toast('بيحمّل الأصناف…'); await loadItems(true); }
+  if (!VEG().length) return toast(navigator.onLine ? 'مفيش أصناف خضار في ليستة الاستلام' : 'افتح الطلبية مرة وانت على النت عشان الأصناف تتحمل');
+  OQ = OQ || { q: {}, note: '' }; orderView();
+}
+function orderView(tab) {
+  const d = S.d, mine = groupOrders((d.orders || []));
+  tab = tab || 'new';
+  const secs = { VEGETABLES: '🥕 خضار', HERBS: '🌿 أعشاب', FRUIT: '🍋 فاكهة' };
+  const its = VEG(), n = Object.values(OQ.q).filter(v => num(v) > 0).length;
+  modal(`<div class="hd"><h3>🥬 طلبية خضار</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <div class="tabs" style="margin:0 0 10px"><button data-ot="new" class="${tab === 'new' ? 'on' : ''}">طلبية جديدة</button><button data-ot="mine" class="${tab === 'mine' ? 'on' : ''}">طلبياتي${mine.length ? ' (' + mine.length + ')' : ''}</button></div>
+    ${tab === 'new' ? `<p class="hint">اكتب الكمية اللي محتاجها قدام كل صنف وسيب الباقي فاضي. الطلبية بتروح للشيف عمر يوافق عليها، وهو اللي يبعتها للمورد.</p>
+    <input id="oqs" placeholder="دوّر على صنف" autocomplete="off">
+    <div id="oql">${Object.keys(secs).map(sc => { const L = its.filter(i => String(i.section).toUpperCase().includes(sc.slice(0, 4))); return L.length ? `<div class="rgh">${secs[sc]}</div>` + L.map(i => `<div class="oli" data-nm="${esc(norm((i.ar || '') + ' ' + i.name).toLowerCase())}">${i.img ? `<img data-f="${esc(i.img)}" alt="">` : '<span class="noimg"></span>'}<span class="grow"><b>${esc(i.ar || i.name)}</b><small>${esc(i.name)}</small></span><input type="number" inputmode="decimal" min="0" step="0.1" data-oq="${esc(i.id)}" value="${esc(OQ.q[i.id] || '')}" placeholder="—" aria-label="الكمية"><small class="ou">${esc(i.unit || '')}</small></div>`).join('') : ''; }).join('')}</div>
+    <label>ملاحظة للطلبية (اختياري)</label><input id="onote" value="${esc(OQ.note)}" maxlength="200" placeholder="مثلاً: محتاجين الطلبية بدري بكره">
+    <div id="am" hidden></div>
+    <button class="btn w" id="ogo" style="margin-top:12px">ابعت الطلبية للموافقة <span id="ocnt">${n ? '(' + n + ' صنف)' : ''}</span></button>`
+    : `<div class="list">${mine.map(L => { const h = L[0], st = OST[h.status] || ['w', h.status]; const sent = L.some(o => o.sentAt);
+      return `<div class="card"><div class="top"><b>${dmy(h.date)} · ${esc(h12(h.at.slice(11)))}</b><span class="pill ${st[0]}">${esc(st[1])}</span>${sent ? '<span class="pill k">📲 اتبعتت للمورد</span>' : ''}${h.pending ? '<span class="pill w">لسه متبعتتش (أوفلاين)</span>' : ''}</div><div class="s">${esc(h.by)}</div>
+        <table class="rt">${L.map(o => `<tr class="${o.status === 'اتشال' ? 'bad' : ''}"><td>${esc(o.itemName)}</td><td dir="ltr">${esc(o.qty)} ${esc(o.unit || '')}</td><td>${o.qtyOk !== '' && o.qtyOk != null && String(o.qtyOk) !== String(o.qty) ? `<small class="tro">اتعدّلت لـ ${esc(o.qtyOk)}</small>` : ''}</td></tr>`).join('')}</table></div>`; }).join('') || '<div class="empty">مفيش طلبيات في آخر أسبوع</div>'}</div>`}`);
+  $('#sheet').querySelectorAll('[data-ot]').forEach(b => b.onclick = () => orderView(b.dataset.ot));
+  lazyImgs($('#sheet'));
+  if (tab !== 'new') return;
+  const cnt = () => { const k = Object.values(OQ.q).filter(v => num(v) > 0).length; $('#ocnt').textContent = k ? '(' + k + ' صنف)' : ''; };
+  $('#sheet').querySelectorAll('[data-oq]').forEach(inp => inp.oninput = () => { OQ.q[inp.dataset.oq] = inp.value; inp.closest('.oli').classList.toggle('on', num(inp.value) > 0); cnt(); });
+  $('#sheet').querySelectorAll('[data-oq]').forEach(inp => inp.closest('.oli').classList.toggle('on', num(inp.value) > 0));
+  $('#onote').oninput = e => OQ.note = e.target.value;
+  $('#oqs').oninput = e => { const q = norm(e.target.value).toLowerCase(); $('#oql').querySelectorAll('.oli').forEach(r => r.hidden = q && !r.dataset.nm.includes(q)); };
+  $('#ogo').onclick = () => {
+    const lines = Object.keys(OQ.q).filter(k => num(OQ.q[k]) > 0).map(k => { const i = its.find(x => x.id === k); return i ? { item: k, qty: num(OQ.q[k]), name: i.name + (i.ar ? ' – ' + i.ar : ''), unit: i.unit } : null; }).filter(Boolean);
+    try { doOp('order', { id: 'O' + rid(), lines, note: OQ.note }, 'الطلبية اتبعتت للموافقة ✔'); OQ = null; } catch (m) { errBox('am', m); }
+  };
+}
+/* الأدمن: موافقة + واتساب للمورد */
+function waNum(ph) { ph = String(ph || '').replace(/\D/g, ''); if (/^01\d{9}$/.test(ph)) ph = '2' + ph; return ph; }
+function ordersTab() {
+  const X = AB(), G = groupOrders((A.d.orders || []).filter(o => o.branch === A.br)), sups = A.d.sups || [];
+  $('#tab').innerHTML = G.length ? G.map(L => { const h = L[0], st = OST[h.status] || ['w', h.status], pend = h.status === 'مستني موافقة', ok = h.status === 'اتوافق' || L.some(o => o.status === 'اتوافق');
+    const bySup = {}; L.filter(o => o.status === 'اتوافق').forEach(o => (bySup[o.supplier || 'من غير مورد'] = bySup[o.supplier || 'من غير مورد'] || []).push(o));
+    return `<div class="card rcv" data-oid="${esc(h.id)}"><div class="top"><b>طلبية ${esc(h.by)}</b><span class="pill ${st[0]}">${esc(st[1])}</span></div>
+      <div class="s">${dmy(h.date)} · ${esc(h12(h.at.slice(11)))}${h.note ? ' · ' + esc(h.note) : ''}</div>
+      <table class="rt">${L.map(o => `<tr class="${o.status === 'اتشال' ? 'bad' : ''}"><td>${esc(o.itemName)}<br><small>${esc(o.supplier || '')}</small></td><td dir="ltr">${pend ? `<input type="number" inputmode="decimal" min="0" step="0.1" class="oqa" data-it="${esc(o.item)}" value="${esc(o.qty)}" aria-label="الكمية">` : esc(o.qtyOk !== '' ? o.qtyOk : o.qty)} ${esc(o.unit || '')}</td><td>${!pend && o.qtyOk !== '' && String(o.qtyOk) !== String(o.qty) ? `<small class="tro">الشيف طلب ${esc(o.qty)}</small>` : ''}</td></tr>`).join('')}</table>
+      ${pend ? `<p class="hint" style="margin:6px 0">عدّل أي كمية لو محتاج (اكتب 0 عشان تشيل الصنف)، وبعدين وافق.</p><div class="row"><button class="btn" data-ok="1">✔ وافق</button><button class="btn r" data-ok="0">✖ ارفض</button></div>` : ''}
+      ${ok ? Object.keys(bySup).map(sp => { const sent = bySup[sp].some(o => o.sentAt); const ph = (sups.find(x => x.supplier === sp) || {}).phone || '';
+        return `<button class="btn w ${sent ? 'o' : ''}" data-wa="${esc(sp)}" data-ph="${esc(ph)}" style="margin-top:8px">📲 ابعت لـ ${esc(sp)} على واتساب ${sent ? '(اتبعتت ✓ — ابعت تاني)' : ''}</button>`; }).join('') : ''}</div>`; }).join('') : '<div class="list"><div class="empty">مفيش طلبيات خضار في آخر 14 يوم</div></div>';
+  $('#tab').querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
+    const c = b.closest('[data-oid]'), id = c.dataset.oid, ok = b.dataset.ok === '1';
+    const lines = [...c.querySelectorAll('.oqa')].map(i => ({ item: i.dataset.it, qty: i.value === '' ? 0 : num(i.value) }));
+    if (ok && !lines.some(l => l.qty > 0)) return toast('كل الكميات صفر — ارفض الطلبية بدل كده');
+    b.disabled = true; try { await call('orderDecide', { atoken: A.tok, id, ok, lines }); toast(ok ? 'اتوافق عليها ✔ — ابعتها للمورد' : 'اترفضت'); await adminLoad(); } catch (m) { b.disabled = false; toast(String(m)); }
+  });
+  $('#tab').querySelectorAll('[data-wa]').forEach(b => b.onclick = () => {
+    const c = b.closest('[data-oid]'), id = c.dataset.oid, sp = b.dataset.wa;
+    const L = (A.d.orders || []).filter(o => o.id === id && o.supplier === sp && o.status === 'اتوافق');
+    const msg = `طلبية Brown Nose – ${X.br.name}\nالتاريخ: ${dmy(A.d.today)}\n\n` + L.map((o, i) => `${i + 1}- ${o.itemName}: ${o.qtyOk || o.qty} ${o.unit || ''}`).join('\n') + `\n\nChef Omar Abd El-Aziz – Executive Chef`;
+    modal(`<div class="hd"><h3>📲 واتساب ${esc(sp)}</h3><button class="x" aria-label="إغلاق">×</button></div>
+      <label>رقم الواتساب بتاع المورد</label><input id="wph" inputmode="tel" dir="ltr" value="${esc(b.dataset.ph)}" placeholder="01xxxxxxxxx">
+      <p class="hint">الرقم بيتحفظ للمرات الجاية. لو سبته فاضي، واتساب هيفتح وتختار الشات بنفسك.</p>
+      <label>الرسالة</label><textarea id="wmsg" rows="9">${esc(msg)}</textarea><div id="am" hidden></div>
+      <button class="btn w" id="wgo" style="margin-top:10px">افتح واتساب وابعت</button>`);
+    $('#wgo').onclick = async () => {
+      const ph = waNum($('#wph').value), text = $('#wmsg').value;
+      if (ph && !/^\d{10,15}$/.test(ph)) return errBox('am', 'الرقم مش صح');
+      window.open('https://wa.me/' + (ph || '') + '?text=' + encodeURIComponent(text), '_blank');
+      try { if (ph !== waNum(b.dataset.ph)) await call('supPhone', { atoken: A.tok, supplier: sp, phone: ph }); await call('orderSent', { atoken: A.tok, id, supplier: sp }); } catch (m) {}
+      closeM(); adminLoad();
+    };
+  });
+}
+
 /* ===================== الاستلام ===================== */
 const RV = { items: jget('bn_items') || [] };
 async function loadItems(force) {
@@ -593,6 +669,7 @@ function quizTab() {
 function adminAlerts() {
   const X = AB(), d = A.d, t = d.today, pb = d.settings.photo_by || '12:00', out = [];
   if (d.nowHM >= pb) { const ph = (d.photos || []).filter(p => p.branch === A.br && p.date === t); const miss = SECTIONS.concat(X.units).filter(u => !ph.some(p => p.unit === u.id)); if (miss.length) out.push(['photos', `📷 صور النهارده ناقصة: ${miss.map(u => u.name).join('، ')}`]); }
+  const po = new Set((d.orders || []).filter(o => o.branch === A.br && o.status === 'مستني موافقة').map(o => o.id)).size; if (po) out.push(['ord', `🥬 ${po} طلبية خضار مستنية موافقتك`]);
   const rj = (d.recv || []).filter(r => r.branch === A.br && r.date === t && (r.result === 'مرفوض' || r.brandOk === 'لا'));
   if (rj.length) out.push(['recv', `📦 استلام النهارده فيه ${rj.length} صنف مرفوض أو براند مش معتمد`]);
   return out;
@@ -712,6 +789,7 @@ function checkOp(a, p, d) {
   }
   if (a === 'photo') { if (!p.b64) throw 'مفيش صورة'; return true; }
   if (a === 'quiz') return true;
+  if (a === 'order') { if (!(p.lines || []).some(l => num(l.qty) > 0)) throw 'اكتب كمية لصنف واحد على الأقل'; return true; }
   const b = p.batch && d.batches.find(x => x.id === p.batch);
   if (a === 'addBatch') {
     const u = d.units.find(x => x.id === p.unit);
@@ -759,6 +837,8 @@ function applyLocal(op, d) {
   } else if (op.a === 'relocate' && b) {
     const sl = d.slots.find(x => x.id === p.slot); if (!sl) return;
     Object.assign(b, { slot: sl.id, unit: sl.unit, unitName: sl.unitName, slotName: sl.full, pending: 1 }); d.batches[i] = b;
+  } else if (op.a === 'order') {
+    (p.lines || []).forEach(l => (d.orders = d.orders || []).push({ id: p.id, date: op.at.slice(0, 10), at: op.at, item: l.item, itemName: l.name, unit: l.unit, qty: String(l.qty), status: 'مستني موافقة', by: d.me.name, pending: 1 }));
   } else if (op.a === 'photo') {
     (d.photos = d.photos || []).push({ unit: p.unit, at: op.at, date: op.at.slice(0, 10), by: d.me.name, pending: 1 });
   } else if (op.a === 'temp') {
@@ -877,7 +957,7 @@ const AB = () => {
 
 function adminView() {
   const d = A.d, reqs = d.users.filter(u => u.request || u.status === 'pending' || u.status === 'renewal');
-  const tabs = [['dash', 'الداشبورد'], ['map', 'التلاجات'], ['req', 'الموافقات' + (reqs.length ? ' (' + reqs.length + ')' : '')], ['users', 'الشيفات'], ['recv', 'الاستلام'], ['photos', 'الصور'], ['quiz', 'التدريب'], ['lay', 'التقسيمة'], ['log', 'السجل']];
+  const tabs = [['dash', 'الداشبورد'], ['map', 'التلاجات'], ['req', 'الموافقات' + (reqs.length ? ' (' + reqs.length + ')' : '')], ['users', 'الشيفات'], ['recv', 'الاستلام'], ['ord', 'الطلبيات' + ((d.orders || []).some(o => o.branch === A.br && o.status === 'مستني موافقة') ? ' ⏳' : '')], ['photos', 'الصور'], ['quiz', 'التدريب'], ['lay', 'التقسيمة'], ['log', 'السجل']];
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
     <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(h12(d.nowHM))} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
@@ -889,7 +969,7 @@ function adminView() {
   $('#rf').onclick = adminLoad;
   $('#recb').onclick = () => recipesList();
   app.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { A.tab = b.dataset.gt; adminView(); });
-  ({ recv: recvTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
+  ({ recv: recvTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
 }
 const confirmLeave = () => { if (!A.dirty) return true; toast('احفظ التقسيمة أو دوس «إلغاء التعديلات» الأول'); return false; };
 
