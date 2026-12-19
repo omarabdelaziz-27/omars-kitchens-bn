@@ -130,7 +130,7 @@ async function load() {
   }
   render();
   syncNow();
-  loadRecipes();
+  loadRecipes(); loadItems();
 }
 $('#out').onclick = async () => {
   if (BOOT.mode === 'app') {
@@ -152,14 +152,15 @@ function unitStats(u) {
 
 function homeView(note) {
   const d = S.d, orph = orphansOf(d);
-  app.innerHTML = `<h1>اختار التلاجة</h1><p class="m">${esc(d.me.branchName)} · أو امسح الـ QR اللي على باب التلاجة.</p>
-    <button class="btn w rc" id="recb" style="margin-bottom:12px">📖 الريسبيهات</button>
+  app.innerHTML = `${alertsHTML(d)}<h1>اختار التلاجة</h1><p class="m">${esc(d.me.branchName)} · أو امسح الـ QR اللي على باب التلاجة.</p>
+    <div class="acts4"><button class="act" id="rcvb">📦<span>استلام بضاعة</span></button><button class="act" id="recb">📖<span>الريسبيهات</span></button><button class="act" id="qzb">🎓<span>اختبار</span></button></div>
     ${note ? `<div class="warn">${esc(note)}</div>` : ''}
     ${orph.length ? `<div class="warn"><b>أصناف من غير مكان (${orph.length})</b><br>الخانات بتاعتها اتشالت من التقسيمة. انقلها لمكانها الجديد.${orph.map(b => `<div class="batch" style="margin-top:8px"><div class="top"><b>${esc(b.item)}</b><span class="q">${esc(b.qty)} ${esc(b.uom)}</span></div><div class="meta">كانت في: ${esc(b.slotName)}</div><div class="acts"><button class="btn" data-mv="${esc(b.id)}">نقل</button><button class="btn r" data-out="${esc(b.id)}">هالك</button></div></div>`).join('')}</div>` : ''}
     <div class="units">${d.units.map(u => { const s = unitStats(u); return `<button class="unit" data-u="${esc(u.id)}"><b>${esc(u.name)}</b><span class="en">${esc(u.en)}</span>
       <div class="pills"><span class="pill">${s.n} صنف</span>${s.r ? `<span class="pill r">${s.r} منتهي</span>` : ''}${s.o ? `<span class="pill o">${s.o} قرب ينتهي</span>` : ''}${s.w ? `<span class="pill w">${s.w} في غير مكانه</span>` : ''}
       <span class="pill ${s.t === d.settings.checks.length ? 'k' : ''}">الحرارة ${s.t}/${d.settings.checks.length}</span></div></button>`; }).join('')}</div>`;
-  $('#recb').onclick = () => recipesList();
+  $('#recb').onclick = () => recipesList(); $('#rcvb').onclick = recvStart; $('#qzb').onclick = quizStart;
+  bindAlerts(d);
   app.querySelectorAll('.unit').forEach(b => b.onclick = () => { S.unit = b.dataset.u; S.note = ''; unitView(); window.scrollTo(0, 0); });
   app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveForm(d.batches.find(x => x.id === b.dataset.mv)));
   app.querySelectorAll('[data-out]').forEach(b => b.onclick = () => outForm(d.batches.find(x => x.id === b.dataset.out), 'هالك'));
@@ -179,15 +180,19 @@ function unitView() {
     const sub = st === 'r' ? 'فيه منتهي' : st === 'w' ? 'فيه صنف غلط' : st === 'o' ? 'قرب ينتهي' : bs.length ? bs.length + ' صنف' : 'فاضي';
     return `<button class="box ${st}" data-s="${esc(bx.id)}">${esc(bx.label)}<small>${sub}</small></button>`;
   });
-  app.innerHTML = `${d.units.length > 1 ? '<button class="back" id="bk">→ كل التلاجات</button>' : ''}
+  app.innerHTML = `${alertsHTML(d)}${d.units.length > 1 ? '<button class="back" id="bk">→ كل التلاجات</button>' : ''}
     <h1>${esc(u.name)}</h1><p class="m">${esc(u.en)} · ${lim}</p>
     <div class="temps">${tc}<button class="btn" id="tb">سجّل الحرارة</button></div>
+    <button class="btn w o" id="uph" style="margin:8px 0">📷 صوّر ${esc(u.kind === 'freezer' ? 'الفريزر' : 'التلاجة')} من جوه ${(d.photos || []).some(x => x.unit === u.id) ? '<span class="pill k">✓ اتصوّرت النهارده</span>' : '<span class="pill r">لسه النهارده</span>'}</button>${camInput('uphin')}
     ${map}
     <div class="legend"><span><i style="background:var(--g)"></i>فيه أصناف</span><span><i style="background:var(--or)"></i>ينتهي النهارده/بكره</span><span><i style="background:var(--red)"></i>فيه منتهي</span><span><i style="background:#7b4fb3"></i>صنف في غير مكانه</span></div>
     <p class="m">دوس على أي خانة عشان تشوف اللي فيها أو تدخّل/تطلّع/تنقل صنف.</p>
     <button class="btn w rc" id="recb">📖 الريسبيهات</button>`;
   if ($('#bk')) $('#bk').onclick = () => { S.unit = ''; homeView(); };
   $('#tb').onclick = () => tempForm(u);
+  bindAlerts(d);
+  $('#uph').onclick = () => $('#uphin').click();
+  $('#uphin').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { doOp('photo', { id: 'P' + rid(), unit: u.id, b64: await shrinkImg(f, 1100, 0.6) }, 'الصورة اتبعتت ✔'); } catch (m) { toast(String(m)); } };
   $('#recb').onclick = () => recipesList();
   app.querySelectorAll('.box').forEach(b => b.onclick = () => slotView(b.dataset.s));
 }
@@ -256,6 +261,256 @@ function recipesList(q) {
   modal(`<div class="hd"><h3>📖 الريسبيهات</h3><button class="x" aria-label="إغلاق">×</button></div>
     <input id="rq" placeholder="دوّر بالاسم عربي أو إنجليزي" value="${esc(q)}" autocomplete="off"><div id="rl" style="margin-top:10px"></div>`);
   $('#rq').addEventListener('input', show); show();
+}
+
+/* ===================== تنبيهات المواعيد (حرارة + صور) ===================== */
+const addMin = (hm, m) => { const [h, mi] = hm.split(':').map(Number), t = h * 60 + mi + m; return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+const PHOTO_UNITS = d => d.units.map(u => ({ id: u.id, name: u.name }));
+function dueAlerts(d) {
+  const now = nowHM(), out = [];
+  d.settings.checks.forEach(c => {
+    if (addMin(c, 15) > now) return;
+    const miss = d.units.filter(u => !d.temps.some(t => t.unit === u.id && t.check === c && (!t.date || t.date === d.today)));
+    if (miss.length) out.push({ k: 't' + c, unit: miss[0].id, txt: `⏰ قراءة الحرارة بتاعة ${h12(c)} ناقصة في: ${miss.map(u => u.name).join('، ')}` });
+  });
+  const pb = d.settings.photo_by || '12:00';
+  if (now >= pb) {
+    const miss = PHOTO_UNITS(d).filter(u => !(d.photos || []).some(x => x.unit === u.id));
+    if (miss.length) out.push({ k: 'p', photo: 1, unit: miss[0].id, txt: `📷 صور التلاجات من جوه ناقصة (الميعاد ${h12(pb)}): ${miss.map(u => u.name).join('، ')}` });
+  }
+  return out;
+}
+function alertsHTML(d) {
+  const a = dueAlerts(d); if (!a.length) return '';
+  return `<div class="alerts">${a.map((x, i) => `<button class="alert" data-al="${i}">${esc(x.txt)}<small>دوس هنا وسجّلها دلوقتي</small></button>`).join('')}</div>`;
+}
+function bindAlerts(d) {
+  const a = dueAlerts(d);
+  app.querySelectorAll('[data-al]').forEach(b => b.onclick = () => { const x = a[+b.dataset.al]; if (x.photo) { S.unit = x.unit; unitView(); window.scrollTo(0, 0); if ($('#uphin')) $('#uphin').click(); } else { S.unit = x.unit; unitView(); window.scrollTo(0, 0); const u = d.units.find(y => y.id === x.unit); if (u) tempForm(u); } });
+  let seen = []; try { seen = JSON.parse(sessionStorage.getItem('bn_beeped') || '[]'); } catch (e) {}
+  const fresh = a.filter(x => seen.indexOf(d.today + x.k) < 0);
+  if (fresh.length) { beep(); try { sessionStorage.setItem('bn_beeped', JSON.stringify(seen.concat(fresh.map(x => d.today + x.k)))); } catch (e) {} if (navigator.vibrate) try { navigator.vibrate([300, 150, 300]); } catch (e) {} }
+}
+let AC = null;
+function beep() {
+  try { if (store.get('bn_mute') === '1') return; AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+    [0, 0.35].forEach(t0 => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(AC.destination); const t = AC.currentTime + t0; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); o.start(t); o.stop(t + 0.3); });
+  } catch (e) {}
+}
+document.addEventListener('click', () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }, { once: true, capture: true });
+setInterval(() => { if (BOOT.mode === 'app' && S.d && !$('#modal').classList.contains('on')) render(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && BOOT.mode === 'app' && S.d && !$('#modal').classList.contains('on')) render(); });
+
+/* ===================== الصور (ضغط) ===================== */
+function shrinkImg(file, max, q) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, (max || 1100) / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q || 0.6).split(',')[1]); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej('الصورة مش مقروءة'); };
+    im.src = url;
+  });
+}
+const camInput = id => `<input type="file" id="${id}" accept="image/*" capture="environment" hidden>`;
+async function showImg(f, title) {
+  modal(`<div class="hd"><h3>${esc(title || 'صورة')}</h3><button class="x" aria-label="إغلاق">×</button></div><div id="iv" class="hint">بيحمّل…</div>`);
+  try { const u = await recImg(f); $('#iv').outerHTML = `<img class="rimg" src="${u}" alt="">`; } catch (e) { $('#iv').textContent = e === OFFLINE ? 'محتاج نت عشان الصورة تظهر' : 'الصورة مش متاحة'; }
+}
+function lazyImgs(root) { (root || document).querySelectorAll('img[data-f]:not([src])').forEach(async im => { try { im.src = await recImg(im.dataset.f); } catch (e) { im.classList.add('noimg'); } }); }
+
+/* ===================== صور اليوم ===================== */
+function photosDay() {
+  const d = S.d, ph = d.photos || [];
+  modal(`<div class="hd"><h3>📷 صور اليوم</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <p class="hint">صوّر كل تلاجة وفريزر <b>من جوه وبابها مفتوح</b>، وصورة للمطبخ كله. آخر ميعاد ${esc(h12(d.settings.photo_by || '12:00'))}.</p>
+    <div class="list">${PHOTO_UNITS(d).map(u => { const mine = ph.filter(x => x.unit === u.id); return `<div class="li"><b class="grow">${esc(u.name)}</b>${mine.length ? `<span class="pill k">✓ ${mine.length} صورة · ${esc(mine[mine.length - 1].by)}</span>` : '<span class="pill r">لسه</span>'}<button class="btn" data-ph="${esc(u.id)}">📷 صوّر</button></div>`; }).join('')}</div>
+    ${camInput('phin')}<div id="am" hidden></div>`);
+  let cur = '';
+  $('#sheet').querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { cur = b.dataset.ph; $('#phin').click(); });
+  $('#phin').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const b64 = await shrinkImg(f, 1100, 0.6); doOp('photo', { id: 'P' + rid(), unit: cur, b64 }, 'الصورة اتبعتت ✔'); setTimeout(photosDay, 50); }
+    catch (m) { errBox('am', m); }
+  };
+}
+
+/* ===================== الاستلام ===================== */
+const RV = { items: jget('bn_items') || [] };
+async function loadItems(force) {
+  if (!force && RV.items.length && Date.now() - Number(store.get('bn_items_at') || 0) < 6 * 3600e3) return;
+  try { RV.items = await call('recvData', recAuth()); jset('bn_items', RV.items); store.set('bn_items_at', String(Date.now())); } catch (e) {}
+}
+let R = null;
+async function recvStart() {
+  if (!RV.items.length) { toast('بيحمّل الأصناف…'); await loadItems(true); }
+  if (!RV.items.length) return toast(navigator.onLine ? 'لسه مفيش أصناف استلام في السيستم' : 'افتح الاستلام مرة وانت على النت عشان الأصناف تتحمل');
+  R = { id: 'R' + rid(), supplier: '', invoice: '', photos: [], lines: [] };
+  recvView();
+}
+const sups = () => [...new Set(RV.items.map(i => i.supplier).filter(Boolean))].sort();
+function recvView() {
+  const it = R.supplier || R.other ? (sups().includes(R.supplier) ? RV.items.filter(i => i.supplier === R.supplier) : RV.items) : [];
+  modal(`<div class="hd"><h3>📦 استلام بضاعة</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <label for="rsup">المورد</label><select id="rsup"><option value="">— اختار المورد —</option>${sups().map(s => `<option ${s === R.supplier ? 'selected' : ''}>${esc(s)}</option>`).join('')}<option value="*" ${R.supplier && !sups().includes(R.supplier) ? 'selected' : ''}>مورد تاني…</option></select>
+    ${R.supplier && !sups().includes(R.supplier) || R.other ? `<input id="rsupo" placeholder="اسم المورد" value="${esc(R.supplier)}">` : ''}
+    <label for="rinv">رقم الفاتورة</label><input id="rinv" value="${esc(R.invoice)}" inputmode="numeric" dir="ltr">
+    <label>الصور (الفاتورة إجباري)</label>
+    <div class="phs">${R.photos.map((p, i) => `<div class="ph"><img src="data:image/jpeg;base64,${p.b64}" alt=""><small>${p.kind === 'inv' ? 'فاتورة' : 'بضاعة'}</small><button class="x" data-rp="${i}" aria-label="شيل">×</button></div>`).join('')}</div>
+    <div class="row"><button class="btn o" id="pinv">🧾 صوّر الفاتورة</button><button class="btn o" id="pgd">📦 صوّر البضاعة</button></div>${camInput('rcam')}
+    <h4 class="rh">الأصناف المستلمة (${R.lines.length})</h4>
+    <div class="list">${R.lines.length ? R.lines.map((l, i) => `<div class="li"><b class="grow">${esc(l.label)}</b><span>${esc(l.qty)} ${esc(l.unit || '')}</span>${l.reject || l.tBad ? '<span class="pill r">مرفوض</span>' : ''}${l.bBad ? '<span class="pill o">براند مختلف</span>' : ''}<button class="mini" data-rl="${i}">شيل</button></div>`).join('') : '<div class="empty">لسه ماضفتش أصناف</div>'}</div>
+    ${R.supplier || R.other ? `<label for="rq2">ضيف صنف${sups().includes(R.supplier) ? ' من ' + esc(R.supplier) : ''}</label><input id="rq2" placeholder="دوّر بالاسم" autocomplete="off"><div id="ril" class="ril"></div>` : '<p class="hint">اختار المورد الأول عشان تظهر أصنافه.</p>'}
+    <div id="am" hidden></div><div style="height:12px"></div><button class="btn w" id="go">حفظ الاستلام</button>`);
+  const keep = () => { R.invoice = $('#rinv').value; if ($('#rsupo')) R.supplier = $('#rsupo').value.trim(); };
+  $('#rsup').onchange = e => { keep(); R.other = e.target.value === '*'; R.supplier = R.other ? '' : e.target.value; recvView(); };
+  let kind = 'inv';
+  $('#pinv').onclick = () => { keep(); kind = 'inv'; $('#rcam').click(); };
+  $('#pgd').onclick = () => { keep(); kind = 'goods'; $('#rcam').click(); };
+  $('#rcam').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { if (R.photos.length >= 6) throw 'أقصى حاجة 6 صور'; R.photos.push({ kind, b64: await shrinkImg(f, 1100, 0.6) }); recvView(); } catch (m) { errBox('am', m); } };
+  $('#sheet').querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { keep(); R.photos.splice(+b.dataset.rp, 1); recvView(); });
+  $('#sheet').querySelectorAll('[data-rl]').forEach(b => b.onclick = () => { keep(); R.lines.splice(+b.dataset.rl, 1); recvView(); });
+  if ($('#rq2')) {
+    const show = () => { const n = norm($('#rq2').value).toLowerCase();
+      $('#ril').innerHTML = it.filter(i => !n || norm(i.ar + ' ' + i.name).toLowerCase().includes(n)).slice(0, 40).map(i => `<button class="rii" data-it="${esc(i.id)}">${i.img ? `<img data-f="${esc(i.img)}" alt="">` : '<span class="noimg"></span>'}<span><b>${esc(i.ar || i.name)}</b><small>${esc(i.name)}${i.brand ? ' · ' + esc(i.brand) : ''}</small></span></button>`).join('') || '<div class="empty">مفيش</div>';
+      lazyImgs($('#ril'));
+      $('#ril').querySelectorAll('[data-it]').forEach(b => b.onclick = () => { keep(); lineForm(RV.items.find(x => x.id === b.dataset.it)); }); };
+    $('#rq2').addEventListener('input', show); show();
+  }
+  $('#go').onclick = () => { keep(); try { doOp('recv', { id: R.id, supplier: R.supplier, invoice: R.invoice, photos: R.photos, lines: R.lines.map(l => ({ item: l.item, qty: l.qty, temp: l.temp, expiry: l.expiry, brand: l.brand, reject: l.reject, note: l.note })) }, 'الاستلام اتسجل ✔'); R = null; } catch (m) { errBox('am', m); } };
+}
+const tRule = i => String(i.temp || '-');
+const isVeg = i => /HERBS|FRUIT|VEG/i.test(String(i.section || ''));
+function lineForm(i) {
+  const rule = tRule(i), st = S.d.settings, fr = rule === 'frozen';
+  modal(`<div class="hd"><h3>${esc(i.ar || i.name)}</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <button class="back" id="lbk">→ رجوع للاستلام</button>
+    ${i.img ? `<img class="rimg main" data-f="${esc(i.img)}" alt="" style="max-height:200px;object-fit:contain">` : ''}
+    <p class="m">${esc(i.name)}${i.code ? ' · كود ' + esc(i.code) : ''}${i.brand ? `<br>البراند المعتمد: <b>${esc(i.brand)}</b>` : ''}</p>
+    <label for="lq">الكمية المستلمة${i.unit ? ' (' + esc(i.unit) + ')' : ''}</label><input id="lq" inputmode="decimal" dir="ltr">
+    ${rule === 'frozen' || rule === 'chilled' ? `<label for="lt">حرارة الشحنة °م</label><div class="row"><select id="lts" style="flex:0 0 76px" aria-label="الإشارة"><option value="-" ${fr ? 'selected' : ''}>−</option><option value="+" ${fr ? '' : 'selected'}>+</option></select><input id="lt" inputmode="decimal" dir="ltr"></div><div class="hint">${fr ? `لازم ${st.freezer_max}°م أو أبرد` : `لازم ${st.fridge_max}°م أو أقل`} — لو برا كده الصنف بيترفض</div>` : ''}
+    <label for="le">تاريخ الصلاحية${isVeg(i) ? ' (اختياري للخضار)' : ''}</label><input id="le" type="date">
+    <label for="lb">البراند اللي وصل</label><input id="lb" value="${esc(i.brand || '')}">
+    <label class="chk"><input type="checkbox" id="lr"> رفض الصنف</label>
+    <label for="ln">ملاحظة / سبب الرفض</label><input id="ln">
+    <div id="am" hidden></div><div style="height:12px"></div><button class="btn w" id="lgo">ضيف للاستلام</button>`);
+  lazyImgs($('#sheet'));
+  $('#lbk').onclick = recvView;
+  $('#lgo').onclick = () => {
+    try {
+      const qty = num($('#lq').value); if (!(qty > 0)) throw 'اكتب الكمية';
+      let temp = '', tBad = false;
+      if ($('#lt')) { const raw = $('#lt').value.replace('-', '').trim(); if (raw === '' || isNaN(num(raw))) throw 'اكتب حرارة الشحنة'; temp = ($('#lts').value === '-' ? '-' : '') + raw; const v = num(temp); tBad = rule === 'frozen' ? v > st.freezer_max : v > st.fridge_max; }
+      const expiry = $('#le').value; if (!expiry && !isVeg(i)) throw 'اكتب تاريخ الصلاحية';
+      if (expiry && expiry < todayLocal()) throw 'تاريخ الصلاحية فات! ارفض الصنف أو صحّح التاريخ';
+      const brand = $('#lb').value.trim(), nb = x => norm(x).toLowerCase().replace(/[\s\-_.()]/g, '');
+      const bBad = !!i.brand && !(brand && (nb(brand).includes(nb(i.brand)) || nb(i.brand).includes(nb(brand))));
+      const reject = $('#lr').checked, note = $('#ln').value.trim();
+      if ((reject || tBad) && note.length < 3) throw tBad ? 'الحرارة برا الرينج والصنف هيترفض — اكتب السبب/الإجراء' : 'اكتب سبب الرفض';
+      R.lines.push({ item: i.id, label: i.ar || i.name, unit: i.unit, qty: String(qty), temp, expiry, brand, reject, note, tBad, bBad });
+      recvView();
+    } catch (m) { errBox('am', m); }
+  };
+}
+
+/* ===================== الاختبار ===================== */
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const rn = r => (r.items && r.items[0]) || r.name;
+const algKeys = r => [...new Set((r.allergy || []).map(x => String(x).split('(')[0].replace(/[:\-–].*$/, '').trim()).filter(x => x.length > 1))];
+const lifeTxt = r => r.life != null && r.life !== '' && !isNaN(Number(r.life)) ? Number(r.life) + ' ' + (/hour/i.test(r.lifeUnit) ? 'ساعة' : 'يوم') : '';
+function makeQuiz(n) {
+  const L = REC.list.filter(r => (r.ings || []).length);
+  const allAlg = [...new Set(L.flatMap(algKeys))], allIng = [...new Set(L.flatMap(r => r.ings.map(i => String(i[0]).trim())))], allLife = [...new Set(L.map(lifeTxt).filter(Boolean))];
+  const gens = [
+    () => { const r = pick(L.filter(r => algKeys(r).length)); if (!r) return; const mine = algKeys(r), c = pick(mine), w = shuf(allAlg.filter(x => !mine.includes(x))).slice(0, 3); if (w.length < 3) return;
+      return { q: `أنهي حساسية موجودة في «${rn(r)}»؟`, c, o: shuf([c, ...w]), tag: rn(r) + ' (حساسية)' }; },
+    () => { const r = pick(L.filter(lifeTxt)); if (!r) return; const c = lifeTxt(r), w = shuf(allLife.filter(x => x !== c)).slice(0, 3); if (w.length < 3) return;
+      return { q: `صلاحية «${rn(r)}» قد إيه؟`, c, o: shuf([c, ...w]), tag: rn(r) + ' (صلاحية)' }; },
+    () => { const r = pick(L), mine = r.ings.map(i => String(i[0]).trim()), c = pick(mine), w = shuf(allIng.filter(x => !mine.includes(x))).slice(0, 3); if (w.length < 3) return;
+      return { q: `أنهي مكوّن من دول بيدخل في «${rn(r)}»؟`, c, o: shuf([c, ...w]), tag: rn(r) + ' (مكونات)' }; },
+    () => { const r = pick(L), g = pick(r.ings.filter(i => Number(i[1]) > 0)); if (!g) return; const v = Number(g[1]), u = g[2] || '', f = x => String(Math.round(x * 1000) / 1000) + ' ' + u;
+      const c = f(v), w = [...new Set([v * 0.5, v * 1.5, v * 2, v * 0.25].map(f))].filter(x => x !== c).slice(0, 3); if (w.length < 3) return;
+      return { q: `كمية «${g[0]}» في باتش «${rn(r)}» قد إيه؟`, c, o: shuf([c, ...w]), tag: rn(r) + ' (كميات)', ltr: 1 }; },
+    () => { const r = pick(L), mine = r.ings.map(i => String(i[0]).trim()); if (mine.length < 3) return; const wrong = pick(allIng.filter(x => !mine.includes(x))); if (!wrong) return;
+      return { q: `أنهي مكوّن من دول <u>مش</u> بيدخل في «${rn(r)}»؟`, c: wrong, o: shuf([wrong, ...shuf(mine).slice(0, 3)]), tag: rn(r) + ' (مكونات)', html: 1 }; }
+  ];
+  const out = [], seen = new Set(); let tries = 0;
+  while (out.length < n && tries++ < 300) { const q = gens[tries % gens.length](); if (q && !seen.has(q.q)) { seen.add(q.q); out.push(q); } }
+  return out;
+}
+async function quizStart() {
+  if (!REC.list.length) { await loadRecipes(true); }
+  if (!REC.list.length) return toast('افتح الأبلكيشن وانت على النت مرة عشان الريسبيهات تتحمل');
+  const Q = makeQuiz(10); if (!Q.length) return toast('مش قادر أعمل أسئلة دلوقتي');
+  const st = { i: 0, score: 0, wrong: [] };
+  const hist = jget('bn_quiz_hist') || [];
+  const step = () => {
+    if (st.i >= Q.length) {
+      const pct = Math.round(st.score / Q.length * 100);
+      hist.push({ at: nowStr(), score: st.score, total: Q.length }); jset('bn_quiz_hist', hist.slice(-20));
+      try { doOp('quiz', { score: st.score, total: Q.length, wrong: st.wrong }, 'النتيجة اتسجلت ✔'); } catch (e) {}
+      modal(`<div class="hd"><h3>🎓 النتيجة</h3><button class="x" aria-label="إغلاق">×</button></div>
+        <div class="score ${pct >= 80 ? 'k' : pct >= 50 ? 'o' : 'r'}">${st.score} / ${Q.length}<small>${pct}%</small></div>
+        <p class="m" style="text-align:center">${pct >= 80 ? 'ممتاز يا شيف 👏' : pct >= 50 ? 'كويس، راجع الريسبيهات اللي غلطت فيها' : 'محتاج تراجع الريسبيهات تاني'}</p>
+        ${st.wrong.length ? `<h4 class="rh">راجع دول</h4><p class="m">${st.wrong.map(esc).join('<br>')}</p>` : ''}
+        <button class="btn w" id="again">اختبار جديد</button>`);
+      $('#again').onclick = quizStart; return;
+    }
+    const q = Q[st.i];
+    modal(`<div class="hd"><h3>🎓 سؤال ${st.i + 1} من ${Q.length}</h3><button class="x" aria-label="إغلاق">×</button></div>
+      <div class="qbar"><span style="width:${st.i / Q.length * 100}%"></span></div>
+      <p class="qq">${q.html ? q.q.replace(/«([^»]*)»/g, (m, x) => '«' + esc(x) + '»') : esc(q.q)}</p>
+      <div class="qo">${q.o.map((o, k) => `<button class="qa" data-k="${k}" ${q.ltr ? 'dir="ltr"' : ''}>${esc(o)}</button>`).join('')}</div><div id="qn"></div>`);
+    $('#sheet').querySelectorAll('.qa').forEach(b => b.onclick = () => {
+      const ok = q.o[+b.dataset.k] === q.c; if (ok) st.score++; else st.wrong.push(q.tag);
+      $('#sheet').querySelectorAll('.qa').forEach(x => { x.disabled = true; if (q.o[+x.dataset.k] === q.c) x.classList.add('k'); });
+      if (!ok) b.classList.add('r');
+      $('#qn').innerHTML = `<div class="msg ${ok ? 'k' : 'e'}">${ok ? 'صح ✔' : 'غلط — الإجابة الصح متعلّمة بالأخضر'}</div><button class="btn w" id="nx">${st.i + 1 < Q.length ? 'السؤال اللي بعده' : 'النتيجة'}</button>`;
+      $('#nx').onclick = () => { st.i++; step(); };
+    });
+  };
+  step();
+}
+
+/* ===================== الأدمن: الاستلام والصور والتدريب ===================== */
+function recvTab() {
+  const X = AB(), rs = (A.d.recv || []).filter(r => r.branch === A.br);
+  const g = {}; rs.forEach(r => { (g[r.rcpt] = g[r.rcpt] || []).push(r); });
+  const keys = Object.keys(g).sort((a, b) => g[a][0].at < g[b][0].at ? 1 : -1);
+  $('#tab').innerHTML = keys.length ? keys.map(k => { const L = g[k], h = L[0], rej = L.filter(l => l.result === 'مرفوض').length, bb = L.filter(l => l.brandOk === 'لا').length, ph = String(h.photos || '').split('|').map(x => x.trim()).filter(Boolean);
+    return `<div class="card rcv"><div class="top"><b>${esc(h.supplier)}</b>${rej ? `<span class="pill r">${rej} مرفوض</span>` : ''}${bb ? `<span class="pill o">${bb} براند مختلف</span>` : ''}${!rej && !bb ? '<span class="pill k">سليم</span>' : ''}</div>
+      <div class="s">${dmy(h.date)} · ${esc(h12(h.at.slice(11)))} · ${esc(h.by)}${h.invoice ? ' · فاتورة ' + esc(h.invoice) : ''}</div>
+      <table class="rt">${L.map(l => `<tr class="${l.result === 'مرفوض' ? 'bad' : ''}"><td>${esc(l.itemName)}${l.note ? `<br><small>${esc(l.note)}</small>` : ''}</td><td dir="ltr">${esc(l.qty)} ${esc(l.unit)}</td><td>${l.temp !== '' ? `<bdi dir="ltr" class="${l.tempOk === 'لا' ? 'tr' : ''}">${esc(l.temp)}°</bdi>` : ''}</td><td>${l.expiry ? dmy(l.expiry) : ''}${l.brandOk === 'لا' ? `<br><small class="tr">${esc(l.brand || 'من غير براند')}</small>` : ''}</td></tr>`).join('')}</table>
+      ${ph.length ? `<div class="row">${ph.map((f, i) => `<button class="mini" data-img="${esc(f)}">${/_g\.jpg$/.test(f) ? '📦 بضاعة' : '🧾 فاتورة'} ${i + 1}</button>`).join('')}</div>` : ''}</div>`; }).join('') : '<div class="list"><div class="empty">مفيش استلام في آخر 30 يوم</div></div>';
+  $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'صورة الاستلام'));
+}
+function photosTab() {
+  const X = AB(), all = (A.d.photos || []).filter(p => p.branch === A.br), t = A.d.today;
+  const days = [...new Set([t].concat(all.map(p => p.date)))].sort().reverse().slice(0, 8); A.pd = A.pd && days.includes(A.pd) ? A.pd : t;
+  const day = all.filter(p => p.date === A.pd), units = X.units.map(u => ({ id: u.id, name: u.name }));
+  const late = A.pd < t || A.d.nowHM >= (A.d.settings.photo_by || '12:00');
+  $('#tab').innerHTML = `<div class="brs">${days.map(d => `<button data-pd="${d}" class="${d === A.pd ? 'on' : ''}">${d === t ? 'النهارده' : dmy(d)}</button>`).join('')}</div>
+    <div class="grid">${units.map(u => { const ps = day.filter(p => p.unit === u.id);
+      return `<div class="gcell ${ps.length ? '' : late ? 'miss' : ''}"><b>${esc(u.name)}</b>${ps.length ? ps.map(p => `<button class="gimg" data-img="${esc(p.file)}" data-t="${esc(u.name + ' · ' + p.by + ' · ' + h12(p.at.slice(11)))}"><img data-f="${esc(p.file)}" alt=""><small>${esc(p.by)} · ${esc(h12(p.at.slice(11)))}</small></button>`).join('') : `<div class="empty">${late ? '⚠ ماتصوّرتش' : 'لسه'}</div>`}</div>`; }).join('')}</div>`;
+  $('#tab').querySelectorAll('[data-pd]').forEach(b => b.onclick = () => { A.pd = b.dataset.pd; photosTab(); });
+  $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, b.dataset.t));
+  lazyImgs($('#tab'));
+}
+function quizTab() {
+  const qs = (A.d.quiz || []).filter(q => q.branch === A.br), by = {};
+  qs.forEach(q => { (by[q.name] = by[q.name] || []).push(q); });
+  const rows = Object.keys(by).map(n => { const L = by[n], p = L.map(x => Number(x.pct)); return { n, cnt: L.length, last: L[L.length - 1], avg: Math.round(p.reduce((a, b) => a + b, 0) / p.length), best: Math.max(...p) }; }).sort((a, b) => b.avg - a.avg);
+  const miss = {}; qs.forEach(q => String(q.wrong || '').split('|').map(x => x.trim()).filter(Boolean).forEach(w => miss[w] = (miss[w] || 0) + 1));
+  const top = Object.keys(miss).sort((a, b) => miss[b] - miss[a]).slice(0, 10);
+  $('#tab').innerHTML = `<h2>درجات الشيفات</h2>${rows.length ? `<div class="scroll"><table><tr><th>الشيف</th><th>اختبارات</th><th>آخر درجة</th><th>المتوسط</th><th>أعلى</th></tr>${rows.map(r => `<tr><td>${esc(r.n)}</td><td>${r.cnt}</td><td>${esc(r.last.score)}/${esc(r.last.total)}<br><small>${dmy(r.last.at.slice(0, 10))}</small></td><td><span class="pill ${r.avg >= 80 ? 'k' : r.avg >= 50 ? 'o' : 'r'}">${r.avg}%</span></td><td>${r.best}%</td></tr>`).join('')}</table></div>` : '<div class="list"><div class="empty">لسه محدش عمل اختبار</div></div>'}
+    ${top.length ? `<h2>أكتر حاجات الشيفات بيغلطوا فيها</h2><div class="list">${top.map(w => `<div class="li"><b class="grow">${esc(w)}</b><span class="pill r">${miss[w]} مرة</span></div>`).join('')}</div>` : ''}`;
+}
+function adminAlerts() {
+  const X = AB(), d = A.d, t = d.today, pb = d.settings.photo_by || '12:00', out = [];
+  if (d.nowHM >= pb) { const ph = (d.photos || []).filter(p => p.branch === A.br && p.date === t); const miss = X.units.filter(u => !ph.some(p => p.unit === u.id)); if (miss.length) out.push(['photos', `📷 صور النهارده ناقصة: ${miss.map(u => u.name).join('، ')}`]); }
+  const rj = (d.recv || []).filter(r => r.branch === A.br && r.date === t && (r.result === 'مرفوض' || r.brandOk === 'لا'));
+  if (rj.length) out.push(['recv', `📦 استلام النهارده فيه ${rj.length} صنف مرفوض أو براند مش معتمد`]);
+  return out;
 }
 
 function slotOptions(d, sel, exclude) {
@@ -364,6 +619,14 @@ const addD = (s, n) => { const t = new Date(s + 'T00:00:00Z'); t.setUTCDate(t.ge
 const num = v => Number(String(v == null ? '' : v).replace(',', '.'));
 
 function checkOp(a, p, d) {
+  if (a === 'recv') {
+    if (String(p.supplier || '').trim().length < 2) throw 'اختار المورد';
+    if (!(p.photos || []).some(x => x.kind === 'inv')) throw 'صوّر الفاتورة الأول';
+    if (!(p.lines || []).length) throw 'ضيف صنف واحد على الأقل';
+    return true;
+  }
+  if (a === 'photo') { if (!p.b64) throw 'مفيش صورة'; return true; }
+  if (a === 'quiz') return true;
   const b = p.batch && d.batches.find(x => x.id === p.batch);
   if (a === 'addBatch') {
     const u = d.units.find(x => x.id === p.unit);
@@ -411,6 +674,8 @@ function applyLocal(op, d) {
   } else if (op.a === 'relocate' && b) {
     const sl = d.slots.find(x => x.id === p.slot); if (!sl) return;
     Object.assign(b, { slot: sl.id, unit: sl.unit, unitName: sl.unitName, slotName: sl.full, pending: 1 }); d.batches[i] = b;
+  } else if (op.a === 'photo') {
+    (d.photos = d.photos || []).push({ unit: p.unit, at: op.at, date: op.at.slice(0, 10), by: d.me.name, pending: 1 });
   } else if (op.a === 'temp') {
     const u = d.units.find(x => x.id === p.unit), v = num(p.value), s = d.settings; if (!u) return;
     const ok = u.kind === 'freezer' ? v <= s.freezer_max : (v >= s.fridge_min && v <= s.fridge_max);
@@ -421,7 +686,9 @@ function applyLocal(op, d) {
 function doOp(a, p, done) {
   const d = S.d, inRange = checkOp(a, p, d);
   const op = { cid: rid(), a, p, at: nowStr(), user: S.user };
-  applyLocal(op, d); const q = getQ(); q.push(op); setQ(q); saveState();
+  const q = getQ(); q.push(op); setQ(q);
+  if (/^(recv|photo)$/.test(a)) { let ok = false; try { ok = localStorage.getItem('bn_q') === JSON.stringify(q); } catch (e) {} if (!ok) toast('⚠ ذاكرة الأوفلاين مليانة — متقفلش الأبلكيشن لحد ما الصورة تتبعت'); }
+  applyLocal(op, d); saveState();
   closeM(); toast((a === 'temp' && inRange === false ? 'اتسجلت — الحرارة برا الرينج' : done) + (navigator.onLine ? '' : ' · هتتزامن لما النت يرجع'));
   render(); syncNow();
 }
@@ -449,7 +716,7 @@ function rejView() {
   const r = jget('bn_rej') || [];
   modal(`<div class="hd"><h3>عمليات اترفضت وقت المزامنة</h3><button class="x" aria-label="إغلاق">×</button></div>
     <p class="hint">العمليات دي اتعملت وانت أوفلاين، والشيت رفضها (مثلاً الصنف كان اتسحب من شيف تاني). مااتسجلتش، فلو لسه محتاجها اعملها تاني.</p>
-    ${r.map(o => `<div class="batch r"><div class="top"><b>${esc(({ addBatch: 'دخول', takeOut: o.p.type || 'سحب', relocate: 'نقل', correct: 'تصحيح', temp: 'حرارة' })[o.a] || o.a)}</b><span class="q">${esc(o.p.item || o.p.value || '')}</span></div><div class="meta">${esc(h12(o.at))} · السبب: ${esc(o.err)}</div></div>`).join('')}
+    ${r.map(o => `<div class="batch r"><div class="top"><b>${esc(({ addBatch: 'دخول', takeOut: o.p.type || 'سحب', relocate: 'نقل', correct: 'تصحيح', temp: 'حرارة', recv: 'استلام', photo: 'صورة', quiz: 'اختبار' })[o.a] || o.a)}</b><span class="q">${esc(o.p.item || o.p.value || o.p.supplier || '')}</span></div><div class="meta">${esc(h12(o.at))} · السبب: ${esc(o.err)}</div></div>`).join('')}
     <button class="btn w" id="rejok">تمام، فهمت</button>`);
   $('#rejok').onclick = () => { jset('bn_rej', []); closeM(); netBadge(); };
 }
@@ -480,7 +747,7 @@ async function syncNow() {
       return authView('login', m + (n ? ' — عندك ' + n + ' عملية مستنية، هتتبعت أول ما تدخل' : ''));
     }
   }
-  S.syncing = false; render(); loadRecipes();
+  S.syncing = false; render(); loadRecipes(); loadItems();
 }
 addEventListener('online', () => { netBadge(); syncNow(); });
 addEventListener('offline', netBadge);
@@ -525,17 +792,19 @@ const AB = () => {
 
 function adminView() {
   const d = A.d, reqs = d.users.filter(u => u.request || u.status === 'pending' || u.status === 'renewal');
-  const tabs = [['dash', 'الداشبورد'], ['map', 'التلاجات'], ['req', 'الموافقات' + (reqs.length ? ' (' + reqs.length + ')' : '')], ['users', 'الشيفات'], ['lay', 'التقسيمة'], ['log', 'السجل']];
+  const tabs = [['dash', 'الداشبورد'], ['map', 'التلاجات'], ['req', 'الموافقات' + (reqs.length ? ' (' + reqs.length + ')' : '')], ['users', 'الشيفات'], ['recv', 'الاستلام'], ['photos', 'الصور'], ['quiz', 'التدريب'], ['lay', 'التقسيمة'], ['log', 'السجل']];
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
     <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(h12(d.nowHM))} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
     <button class="btn w rc" id="recb" style="margin-bottom:12px">📖 الريسبيهات</button>
+    ${adminAlerts().map(a => `<button class="alert" data-gt="${a[0]}">${esc(a[1])}</button>`).join('')}
     <div class="tabs">${tabs.map(t => `<button data-t="${t[0]}" class="${A.tab === t[0] ? 'on' : ''}">${esc(t[1])}</button>`).join('')}</div><div id="tab"></div>`;
   app.querySelectorAll('.brs button').forEach(b => b.onclick = () => { if (A.edit && !confirmLeave()) return; A.br = b.dataset.b; store.set('bn_abr', A.br); A.edit = null; A.fc = ''; adminView(); });
   app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (A.tab === 'lay' && b.dataset.t !== 'lay' && A.edit && !confirmLeave()) return; A.tab = b.dataset.t; adminView(); });
   $('#rf').onclick = adminLoad;
   $('#recb').onclick = () => recipesList();
-  ({ dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
+  app.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { A.tab = b.dataset.gt; adminView(); });
+  ({ recv: recvTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
 }
 const confirmLeave = () => { if (!A.dirty) return true; toast('احفظ التقسيمة أو دوس «إلغاء التعديلات» الأول'); return false; };
 
