@@ -1,5 +1,5 @@
 // Brown Nose – service worker: يخلي الأبلكيشن يفتح ويشتغل من غير نت
-const V = 'bn-v14';
+const V = 'bn-v15';
 const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'logo.png', 'sig.png', 'mark.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'ciao.mp3'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'bn-rec-img').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
