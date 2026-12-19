@@ -818,12 +818,31 @@ function dashTab() {
   const missing = []; X.units.forEach(u => d.settings.checks.forEach(c => { if (c <= d.nowHM && !tt.some(x => x.unit === u.id && x.check === c)) missing.push(u.name + ' · ' + h12(c)); }));
   const outR = X.temps.filter(x => x.ok === 'لا');
   const place = b => { const s = X.slots.find(x => x.id === b.slot); return s ? s.full : b.slotName + ' (اتشالت)'; };
-  const bl = (arr, empty, extra) => arr.length ? `<div class="list">${arr.map(b => `<div class="li"><b class="grow">${esc(b.item)}</b><span>${esc(b.qty)} ${esc(b.uom)}</span>${extra ? extra(b) : `<span class="pill ${status(b, t)}">${leftTxt(b, t)}</span>`}<div class="s">${esc(place(b))} · سجّله ${esc(b.by)}</div></div>`).join('')}</div>` : `<div class="list"><div class="empty">${empty}</div></div>`;
+  const bl = (arr, empty, extra) => arr.length ? `<div class="list">${arr.map(b => `<button class="li kli" data-bid="${esc(b.id)}"><b class="grow">${esc(b.item)}</b><span>${esc(b.qty)} ${esc(b.uom)}</span>${extra ? extra(b) : `<span class="pill ${status(b, t)}">${leftTxt(b, t)}</span>`}<div class="s">${esc(place(b))} · سجّله ${esc(b.by)}</div></button>`).join('')}</div>` : `<div class="list"><div class="empty">${empty}</div></div>`;
+  const ph = (d.photos || []).filter(p => p.branch === A.br && p.date === t), noPh = d.nowHM >= (d.settings.photo_by || '12:00') ? X.units.filter(u => !ph.some(p => p.unit === u.id)) : [];
+  const rcv = (d.recv || []).filter(r => r.branch === A.br && r.date === t), rcvBad = rcv.filter(r => r.result === 'مرفوض' || r.brandOk === 'لا');
+  const outT = tt.filter(x => x.ok === 'لا');
+  const bRow = b => ({ t: b.item, v: b.qty + ' ' + b.uom, s: place(b) + ' · ' + b.by, pill: homeOf(X.slots, b.item, b.slot).length ? ['w', 'غير مكانه'] : [status(b, t), leftTxt(b, t)], b });
+  K = {
+    all: ['كل الأصناف المتخزنة', X.batches.slice().sort((a, b) => a.exp < b.exp ? -1 : 1).map(bRow)],
+    exp: ['منتهي — لازم يطلع هالك', exp.map(bRow)],
+    soon: ['بينتهي النهارده أو بكره', soon.map(bRow)],
+    wrong: ['أصناف في غير مكانها', wrong.map(b => Object.assign(bRow(b), { s: 'دلوقتي: ' + place(b) + ' · مكانه: ' + homeOf(X.slots, b.item, b.slot)[0].full }))],
+    miss: ['قراءات حرارة ناقصة النهارده', missing.map(m => ({ t: m, pill: ['r', 'ناقصة'] }))],
+    out: ['قراءات برا الرينج النهارده', outT.map(x => ({ t: x.unitName + ' · ' + h12(x.check), v: x.value + '°', s: x.by + ' · ' + x.action, pill: ['r', 'برا الرينج'] }))],
+    ph: ['تلاجات ماتصوّرتش النهارده', noPh.map(u => ({ t: u.name, pill: ['r', 'ماتصوّرتش'], tab: 'photos' }))],
+    rcv: ['استلام النهارده فيه مشكلة', rcvBad.map(r => ({ t: r.itemName, v: r.qty + ' ' + r.unit, s: r.supplier + ' · ' + r.by + (r.note ? ' · ' + r.note : ''), pill: r.result === 'مرفوض' ? ['r', 'مرفوض'] : ['o', 'براند: ' + (r.brand || '—')], tab: 'recv' }))]
+  };
+  const kp = (k, n, txt, cls) => `<button class="kpi ${n ? cls : ''}" data-k="${k}"><b>${n}</b><span>${txt}</span></button>`;
   $('#tab').innerHTML = `<div class="kpis">
-      <div class="kpi ${exp.length ? 'r' : ''}"><b>${exp.length}</b><span>صنف منتهي جوه التلاجات</span></div>
-      <div class="kpi ${soon.length ? 'o' : ''}"><b>${soon.length}</b><span>بينتهي النهارده/بكره</span></div>
-      <div class="kpi ${wrong.length ? 'w' : ''}"><b>${wrong.length}</b><span>صنف في غير مكانه</span></div>
-      <div class="kpi ${missing.length ? 'r' : ''}"><b>${missing.length}</b><span>قراءة حرارة ناقصة النهارده</span></div></div>
+      ${kp('all', X.batches.length, 'صنف متخزن', '')}
+      ${kp('exp', exp.length, 'صنف منتهي جوه التلاجات', 'r')}
+      ${kp('soon', soon.length, 'بينتهي النهارده/بكره', 'o')}
+      ${kp('wrong', wrong.length, 'صنف في غير مكانه', 'w')}
+      ${kp('miss', missing.length, 'قراءة حرارة ناقصة النهارده', 'r')}
+      ${kp('out', outT.length, 'قراءة برا الرينج النهارده', 'r')}
+      ${kp('ph', noPh.length, 'تلاجة ماتصوّرتش النهارده', 'r')}
+      ${kp('rcv', rcvBad.length, 'صنف استلام فيه مشكلة', 'o')}</div>
     <h2>منتهي — لازم يطلع هالك</h2>${bl(exp, 'مفيش أصناف منتهية ✔')}
     <h2>بينتهي النهارده أو بكره — يستخدم الأول</h2>${bl(soon, 'مفيش ✔')}
     <h2>في غير مكانه</h2>${bl(wrong, 'كل الأصناف في أماكنها ✔', b => `<span class="pill w">مكانه: ${esc(homeOf(X.slots, b.item, b.slot)[0].full)}</span>`)}
@@ -832,13 +851,38 @@ function dashTab() {
       ${X.units.map(u => `<tr><td>${esc(u.name)}</td>${d.settings.checks.map(c => { const rs = tt.filter(x => x.unit === u.id && x.check === c), x = rs[rs.length - 1];
         return x ? `<td class="${x.ok === 'نعم' ? 'k' : 'r'}">${tv(x.value)}<br><small>${esc(x.by)}</small></td>` : `<td class="${c <= d.nowHM ? 'r' : 'm'}">${c <= d.nowHM ? 'ناقصة' : '—'}</td>`; }).join('')}</tr>`).join('')}</table></div>
     ${outR.length ? `<h2>قراءات برا الرينج (7 أيام)</h2><div class="list">${outR.slice().reverse().map(x => `<div class="li"><b class="grow">${esc(x.unitName)} · ${tv(x.value)}م</b><span>${dmy(x.date)} ${esc(h12(x.check))}</span><div class="s">${esc(x.by)} · الإجراء: ${esc(x.action)}</div></div>`).join('')}</div>` : ''}`;
+  $('#tab').querySelectorAll('[data-k]').forEach(b => b.onclick = () => kpiList(b.dataset.k));
+  $('#tab').querySelectorAll('[data-bid]').forEach(el => el.onclick = () => { const b = X.batches.find(x => x.id === el.dataset.bid); if (b) batchInfo(b, closeM); });
+}
+let K = {};
+function kpiList(k) {
+  const [title, rows] = K[k] || ['', []];
+  modal(`<div class="hd"><h3>${esc(title)} (${rows.length})</h3><button class="x" aria-label="إغلاق">×</button></div>
+    ${rows.length > 6 ? '<input id="kq" placeholder="دوّر…" autocomplete="off" style="margin-bottom:10px">' : ''}
+    <div class="list" id="kl">${rows.length ? rows.map((r, i) => `<button class="li kli" data-i="${i}"><b class="grow">${esc(r.t)}</b>${r.v ? `<span><bdi dir="ltr">${esc(r.v)}</bdi></span>` : ''}${r.pill ? `<span class="pill ${r.pill[0]}">${esc(r.pill[1])}</span>` : ''}${r.s ? `<div class="s">${esc(r.s)}</div>` : ''}</button>`).join('') : '<div class="empty">مفيش حاجة هنا ✔</div>'}</div>`);
+  if ($('#kq')) $('#kq').addEventListener('input', e => { const n = norm(e.target.value); $('#kl').querySelectorAll('.kli').forEach(el => el.hidden = n && !norm(el.textContent).includes(n)); });
+  $('#kl').querySelectorAll('.kli').forEach(el => el.onclick = () => { const r = rows[+el.dataset.i]; if (r.b) batchInfo(r.b, () => kpiList(k)); else if (r.tab) { closeM(); A.tab = r.tab; adminView(); } else { closeM(); A.tab = 'dash'; } });
+}
+function batchInfo(b, back) {
+  const X = AB(), t = A.d.today, sl = X.slots.find(x => x.id === b.slot), home = homeOf(X.slots, b.item, b.slot), r = recFor(b.item);
+  const mv = X.moves.filter(m => m.item === b.item && m.slotName === b.slotName).slice(0, 8);
+  modal(`<div class="hd"><h3>${esc(b.item)}</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <button class="back" id="bbk">→ رجوع</button>
+    <div class="pills" style="margin:8px 0"><span class="pill ${status(b, t)}">${leftTxt(b, t)}</span>${home.length ? '<span class="pill w">في غير مكانه</span>' : ''}<span class="pill">${esc(b.cat || '')}</span></div>
+    <table class="rt"><tr><td>الكمية</td><td dir="ltr">${esc(b.qty)} ${esc(b.uom)}</td></tr><tr><td>المكان</td><td>${esc(sl ? sl.full : b.slotName + ' (اتشالت)')}</td></tr>${home.length ? `<tr><td>مكانه الصح</td><td>${esc(home[0].full)}</td></tr>` : ''}
+    <tr><td>تحضير/استلام</td><td>${dmy(b.prep)}</td></tr><tr><td>ينتهي</td><td>${dmy(b.exp)}</td></tr><tr><td>سجّله</td><td>${esc(b.by)} · ${esc(h12(b.at))}</td></tr></table>
+    ${mv.length ? `<h4 class="rh">آخر حركات</h4><div class="list">${mv.map(m => `<div class="li"><span class="pill">${esc(m.type)}</span><b class="grow">${esc(m.qty)} ${esc(m.uom)}</b><div class="s">${esc(m.by)} · ${esc(h12(m.at))}</div></div>`).join('')}</div>` : ''}
+    <div class="row" style="margin-top:12px"><button class="btn o" id="bmap">🗺 افتحه في التلاجات</button>${r ? '<button class="btn rc" id="brec">📖 الريسبي</button>' : ''}</div>`);
+  $('#bbk').onclick = back;
+  $('#bmap').onclick = () => { closeM(); A.tab = 'map'; adminView(); setTimeout(() => { const el = document.querySelector(`[data-unit="${b.unit}"]`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('flash'); } }, 80); };
+  if (r) $('#brec').onclick = () => recipeView(r.id, () => batchInfo(b, back));
 }
 
 function mapTab() {
   const X = AB(), t = A.d.today;
   $('#tab').innerHTML = `<p class="m">اللي متخزن فعلاً جوه كل خانة. البنفسجي = صنف في غير مكانه.</p>
     <div class="legend" style="margin-top:0"><span><i style="background:var(--g)"></i>فيه أصناف</span><span><i style="background:var(--or)"></i>ينتهي النهارده/بكره</span><span><i style="background:var(--red)"></i>منتهي</span><span><i style="background:#7b4fb3"></i>في غير مكانه</span></div>` +
-    X.units.map(u => `<div class="ucard amap"><h3>${esc(u.name)} <span class="pill">${X.batches.filter(b => b.unit === u.id).length} صنف</span></h3>${fridgeHTML(u, bx => {
+    X.units.map(u => `<div class="ucard amap" data-unit="${esc(u.id)}"><h3>${esc(u.name)} <span class="pill">${X.batches.filter(b => b.unit === u.id).length} صنف</span></h3>${fridgeHTML(u, bx => {
       const bs = X.batches.filter(b => b.slot === bx.id).sort((a, b) => a.exp < b.exp ? -1 : 1);
       const cl = b => homeOf(X.slots, b.item, b.slot).length ? 'w' : status(b, t);
       const st = bs.some(b => cl(b) === 'r') ? 'r' : bs.some(b => cl(b) === 'w') ? 'w' : bs.some(b => cl(b) === 'o') ? 'o' : bs.length ? 'has' : '';

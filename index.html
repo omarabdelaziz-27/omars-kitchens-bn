@@ -102,7 +102,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--g);box-shad
 .hint{font-size:13px;color:var(--mut);margin-top:6px}.hint.k{color:var(--g);font-weight:700;background:var(--gs);padding:10px 12px;border-radius:12px}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:600px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.kpi{border-radius:20px;padding:16px;background:var(--card);box-shadow:var(--sh)}
+.kpi{border-radius:20px;padding:16px;background:var(--card);box-shadow:var(--sh);border:0;text-align:start;font-family:inherit;cursor:pointer;position:relative}.kpi::after{content:'‹';position:absolute;left:14px;top:12px;font-size:22px;color:var(--mut)}.kpi:active{transform:scale(.97)}
 .kpi b{display:block;font-size:36px;line-height:1.05;color:var(--g)}.kpi span{font-size:13px;color:var(--mut)}
 .kpi.r{background:var(--red)}.kpi.r b,.kpi.r span{color:#fff}.kpi.o{background:var(--or)}.kpi.o b,.kpi.o span{color:#fff}
 .list{border-radius:20px;overflow:hidden;background:var(--card);box-shadow:var(--sh)}
@@ -143,6 +143,8 @@ footer .nm{font:9pt Arial,sans-serif;color:var(--g)}
 .card.rcv{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}.card.rcv .top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.card.rcv .top b{flex:1}.card.rcv .s{color:var(--mut);font-size:12px;margin:4px 0 6px}.rt tr.bad td{background:#fdecea}.tr{color:#b3261e;font-weight:700}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.gcell{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}.gcell.miss{border-color:#e57373;background:#fdecea}.gimg{display:block;width:100%;background:none;border:0;padding:0;margin-top:6px;font-family:inherit}.gimg img{width:100%;height:120px;object-fit:cover;border-radius:10px;background:#eef0eb}.gimg small{display:block;font-size:11px;color:var(--mut)}
 img.noimg{visibility:hidden}
+.kli{width:100%;text-align:start;font-family:inherit;color:inherit;cursor:pointer;background:none;border:0}.list .kli{border-bottom:1px solid var(--line)}
+.flash{animation:fl 1.2s ease 2}@keyframes fl{50%{box-shadow:0 0 0 4px var(--or)}}
 #splash{position:fixed;inset:0;z-index:9999;background:var(--g);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:32px;transition:opacity .35s}
 #splash.go{opacity:0;pointer-events:none}
 #splash .sl{width:132px;height:132px;border-radius:30px;background:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 22px;box-shadow:0 10px 40px #0005}
