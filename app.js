@@ -242,14 +242,45 @@ function recipeView(id, back) {
     ${r.main ? `<img class="rimg main" data-f="${esc(r.main)}" alt="">` : ''}
     <div class="pills" style="margin:10px 0">${chip('وقت التحضير', r.prep)}${chip('الباتش', r.batch)}${chip('اليلد', r.yld == null ? '' : fmtQ(r.yld) + ' كيلو')}${chip('الصلاحية', life)}${chip('الستيشن', r.station)}${chip('التخزين', r.container)}</div>
     ${(r.allergy || []).length ? `<div class="warn"><b>⚠ حساسية:</b> ${r.allergy.map(esc).join(' · ')}</div>` : ''}
-    <h4 class="rh">المكونات</h4><table class="rt">${(r.ings || []).map(i => `<tr><td>${esc(i[0])}</td><td dir="ltr">${fmtQ(i[1])}</td><td>${esc(i[2])}</td></tr>`).join('')}</table>
+    <h4 class="rh">المكونات</h4>
+    <div class="scl"><b>📏 درّج الريسبي</b><span class="hint">دوس على أي مكوّن واكتب الكمية اللي عندك منه، أو اختار مضاعف أو يلد.</span>
+      <div class="row"><button class="mini" data-mul="0.5">×½</button><button class="mini" data-mul="2">×2</button><button class="mini" data-mul="3">×3</button>${Number(r.yld) > 0 ? '<button class="mini" id="byld">على اليلد</button>' : ''}<button class="mini" id="sreset" hidden>↺ الأصلي</button></div>
+      <div id="sedit"></div><div id="sinfo"></div></div>
+    <div id="ingbox"></div>
     ${(r.tools || []).length ? `<h4 class="rh">الأدوات</h4><p class="m">${r.tools.map(esc).join(' · ')}</p>` : ''}
     <h4 class="rh">طريقة التحضير</h4><ol class="rs">${(r.method || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
     ${(r.steps || []).length ? `<h4 class="rh">صور الخطوات</h4>${r.steps.map(f => `<img class="rimg" data-f="${esc(f)}" alt="">`).join('')}` : ''}`);
   if ($('#rbk')) $('#rbk').onclick = back;
+  scaleUI(r);
   $('#sheet').querySelectorAll('img.rimg').forEach(async im => {
     try { im.src = await recImg(im.dataset.f); } catch (e) { im.replaceWith(Object.assign(document.createElement('div'), { className: 'hint', textContent: e === OFFLINE ? '📷 الصورة هتظهر لما النت يرجع' : '📷 الصورة مش متاحة' })); }
   });
+}
+const rq = v => { if (!isFinite(v)) return ''; const a = Math.abs(v); return a === 0 ? '0' : String(a >= 100 ? Math.round(v) : a >= 10 ? Math.round(v * 10) / 10 : a >= 1 ? Math.round(v * 100) / 100 : Number(v.toPrecision(3))); };
+const gHint = (v, u) => /كيلو|kg/i.test(u || '') && v > 0 && v < 1 ? ` <small class="og" style="text-decoration:none">= ${rq(v * 1000)} جرام</small>` : '';
+function scaleUI(r) {
+  const ings = r.ings || []; let f = 1, why = '';
+  const draw = () => {
+    $('#ingbox').innerHTML = `<table class="rt ing">${ings.map((i, k) => { const q = Number(i[1]), ok = i[1] !== '' && i[1] != null && !isNaN(q);
+      return `<tr data-k="${k}" class="${ok ? 'tap' : ''}"><td>${esc(i[0])}</td><td dir="ltr">${ok ? `<b class="${f !== 1 ? 'sc' : ''}">${rq(q * f)}</b>${gHint(q * f, i[2])}${f !== 1 ? `<small class="og">${rq(q)}</small>` : ''}` : esc(i[1] == null ? '' : i[1])}</td><td>${esc(i[2])}</td></tr>`; }).join('')}</table>`;
+    $('#sinfo').innerHTML = f !== 1 ? `<div class="msg k">متدرّج ${esc(why)} — كل الكميات <b>×${rq(f)}</b>${Number(r.yld) > 0 ? ` · اليلد بقى <b>${rq(Number(r.yld) * f)} كيلو</b>` : ''}</div>` : '';
+    $('#sreset').hidden = f === 1;
+    $('#ingbox').querySelectorAll('tr.tap').forEach(tr => tr.onclick = () => ask(+tr.dataset.k));
+  };
+  const ask = k => {
+    const i = ings[k], q = Number(i[1]);
+    $('#sedit').innerHTML = `<label for="sq">عندك قد إيه من «${esc(i[0])}»؟ اكتبها بالـ <b>${esc(i[2] || 'وحدة')}</b> — الأصلي ${rq(q)} ${esc(i[2] || '')}${/كيلو/.test(i[2] || '') ? ' (مثلاً 750 جرام = 0.75)' : ''}</label><div class="row"><input id="sq" inputmode="decimal" dir="ltr" value=""><button class="btn" id="sgo">درّج</button></div>`;
+    $('#sq').focus();
+    const go = () => { const v = num($('#sq').value); if (!(v > 0) || !(q > 0)) return toast('اكتب كمية صحيحة'); f = v / q; why = `على ${i[0]} = ${rq(v)} ${i[2] || ''}`; $('#sedit').innerHTML = ''; draw(); };
+    $('#sgo').onclick = go; $('#sq').onkeydown = e => { if (e.key === 'Enter') go(); };
+  };
+  $('#sheet').querySelectorAll('[data-mul]').forEach(b => b.onclick = () => { f = Number(b.dataset.mul); why = 'بمضاعف'; $('#sedit').innerHTML = ''; draw(); });
+  if ($('#byld')) $('#byld').onclick = () => {
+    $('#sedit').innerHTML = `<label for="sy">عاوز يلد قد إيه؟ (كيلو) — الأصلي ${rq(Number(r.yld))}</label><div class="row"><input id="sy" inputmode="decimal" dir="ltr"><button class="btn" id="sygo">درّج</button></div>`;
+    $('#sy').focus(); $('#sygo').onclick = () => { const v = num($('#sy').value); if (!(v > 0)) return toast('اكتب كمية صحيحة'); f = v / Number(r.yld); why = `على يلد ${rq(v)} كيلو`; $('#sedit').innerHTML = ''; draw(); };
+  };
+  $('#sreset').onclick = () => { f = 1; why = ''; $('#sedit').innerHTML = ''; draw(); };
+  draw();
 }
 function recipesList(q) {
   if (!REC.list.length) { loadRecipes(true).then(() => REC.list.length ? recipesList() : toast(navigator.onLine ? 'مفيش ريسبيهات لسه' : 'افتح الأبلكيشن وانت على النت مرة عشان الريسبيهات تتحمل')); return; }
