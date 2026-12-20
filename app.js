@@ -80,9 +80,7 @@ async function authView(tab, msg) {
   };
   app.innerHTML = `<img class="glogo" src="logo.png" alt="Brown Nose"><h1>أهلاً يا شيف</h1><p class="m">${qb ? esc(pub.units[BOOT.unit].n) + ' · ' + esc((pub.branches.find(b => b.id === qb) || {}).name) + ' — ' : ''}كل حاجة بتسجلها بتتسجل باسمك وبالوقت.</p>
     <div class="tabs"><button data-t="login" class="${tab==='login'?'on':''}">دخول</button><button data-t="register" class="${tab==='register'?'on':''}">تسجيل جديد</button><button data-t="forgot" class="${tab==='forgot'?'on':''}">نسيت الباسوورد</button></div>
-    <div class="card">${f[tab]}</div>
-    <button class="btn o w" id="toadmin" style="margin-top:14px">👨‍🍳 دخول الشيف التنفيذي (الأدمن)</button>`;
-  $('#toadmin').onclick = () => { location.href = './?admin=1'; };
+    <div class="card">${f[tab]}</div>`;
   if (msg) errBox('am', msg);
   app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => authView(b.dataset.t));
   $('#go').onclick = async e => {
