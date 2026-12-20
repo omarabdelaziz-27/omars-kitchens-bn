@@ -57,7 +57,7 @@ const S = { tok: store.get('bn_tok'), name: store.get('bn_name'), user: store.ge
 async function loadPub() { try { S.pub = await call('pub'); jset('bn_pub', S.pub); } catch (e) { S.pub = S.pub || { branches: [], units: {} }; } return S.pub; }
 
 async function authView(tab, msg) {
-  $('#out').hidden = true;
+  $('#out').hidden = true; document.body.classList.add('glassbg');
   tab = tab || 'login';
   const pub = await loadPub();
   const qb = BOOT.unit && pub.units[BOOT.unit] ? pub.units[BOOT.unit].b : '';
@@ -78,7 +78,7 @@ async function authView(tab, msg) {
       <div id="am" hidden></div><div style="height:16px"></div><button class="btn w" id="go">ابعت طلب تغيير الباسوورد</button>
       <p class="hint">الباسوورد الجديد بيشتغل بعد موافقة الشيف التنفيذي.</p>`
   };
-  app.innerHTML = `<h1>أهلاً يا شيف</h1><p class="m">${qb ? esc(pub.units[BOOT.unit].n) + ' · ' + esc((pub.branches.find(b => b.id === qb) || {}).name) + ' — ' : ''}كل حاجة بتسجلها بتتسجل باسمك وبالوقت.</p>
+  app.innerHTML = `<img class="glogo" src="logo.png" alt="Brown Nose"><h1>أهلاً يا شيف</h1><p class="m">${qb ? esc(pub.units[BOOT.unit].n) + ' · ' + esc((pub.branches.find(b => b.id === qb) || {}).name) + ' — ' : ''}كل حاجة بتسجلها بتتسجل باسمك وبالوقت.</p>
     <div class="tabs"><button data-t="login" class="${tab==='login'?'on':''}">دخول</button><button data-t="register" class="${tab==='register'?'on':''}">تسجيل جديد</button><button data-t="forgot" class="${tab==='forgot'?'on':''}">نسيت الباسوورد</button></div>
     <div class="card">${f[tab]}</div>
     <button class="btn o w" id="toadmin" style="margin-top:14px">👨‍🍳 دخول الشيف التنفيذي (الأدمن)</button>`;
@@ -182,6 +182,7 @@ function homeApps(d) {
   return A.map(([id, ic, t, c, b]) => `<button class="app" id="${id}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${t}</span></button>`).join('');
 }
 function homeView(note) {
+  document.body.classList.remove('glassbg');
   const d = S.d, orph = orphansOf(d);
   app.innerHTML = `${alertsHTML(d)}<h1>اختار التلاجة</h1><p class="m">${esc(d.me.branchName)} · أو امسح الـ QR اللي على باب التلاجة.</p>
     <div class="springboard">${homeApps(d)}</div>
@@ -1486,8 +1487,8 @@ const A = { tok: store.get('bn_atok'), d: null, tab: 'dash', br: store.get('bn_a
 const ST = { pending: 'مستني موافقة', active: 'شغال', renewal: 'مستني التجديد الشهري', rejected: 'مرفوض', disabled: 'موقوف' };
 
 function adminLogin(msg, after) {
-  $('#out').hidden = true;
-  app.innerHTML = `<h1>دخول الشيف التنفيذي</h1><p class="m">الداشبورد والموافقات والتقسيمة بباسوورد الأدمن بس.</p>
+  $('#out').hidden = true; document.body.classList.add('glassbg');
+  app.innerHTML = `<img class="glogo" src="logo.png" alt="Brown Nose"><h1>دخول الشيف التنفيذي</h1><p class="m">الداشبورد والموافقات والتقسيمة بباسوورد الأدمن بس.</p>
     <div class="card"><label for="xp">باسوورد الأدمن</label><input id="xp" type="password" autocomplete="current-password" dir="ltr"><div id="am" hidden></div><div style="height:16px"></div><button class="btn w" id="go">دخول</button></div>
     <button class="btn o w" id="tochef" style="margin-top:14px">← رجوع لشاشة الشيفات</button>`;
   $('#tochef').onclick = () => { location.href = './'; };
@@ -1518,6 +1519,7 @@ const AB = () => {
 };
 
 function adminView() {
+  document.body.classList.remove('glassbg');
   const d = A.d, reqs = d.users.filter(u => u.request || u.status === 'pending' || u.status === 'renewal');
   const ordP = (d.orders || []).some(o => o.branch === A.br && o.status === 'مستني موافقة');
   const tabs = [['dash', 'الداشبورد', 'dash', 'c4', 0], ['map', 'التلاجات', 'fridge', 'c7', 0], ['req', 'الموافقات', 'ok', 'c2', reqs.length], ['users', 'الشيفات', 'users', 'c3', 0], ['recv', 'الاستلام', 'box', 'c1', 0], ['ord', 'الطلبيات', 'leaf', 'c2', ordP ? '⏳' : 0], ['wst', 'الويست', 'trash', 'c6', 0], ['sht', 'التجهيزات والتحويل', 'sheet', 'c8', 0], ['dry', 'المعلبات والدراي', 'can', 'c5', dryNearA().length], ['sched', 'الجدول الأسبوعي', 'cal', 'c3', 0], ['photos', 'الصور', 'cam', 'c8', 0], ['quiz', 'التدريب', 'cap', 'c4', 0], ['rec', 'الريسبيهات', 'book', 'c5', 0], ['lay', 'التقسيمة', 'grid', 'c7', 0], ['log', 'السجل', 'clock', 'c6', 0]];

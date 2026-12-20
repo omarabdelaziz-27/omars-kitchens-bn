@@ -172,6 +172,17 @@ img.noimg{visibility:hidden}
 .oli .ocm{display:none;flex:1 1 100%;font-size:13px;padding:8px 10px;min-height:38px}.oli.on .ocm{display:block}
 .seg{display:flex;gap:4px;background:#e6e9e1;padding:4px;border-radius:14px;margin-top:4px}.seg button{flex:1;border:0;background:transparent;border-radius:10px;min-height:40px;font:inherit;font-size:13.5px;font-weight:600;color:var(--mut)}.seg button.on{background:#fff;color:var(--g);font-weight:800;box-shadow:var(--sh)}
 .chk{display:flex;gap:8px;align-items:center;margin-top:10px}.chk input{width:auto}
+
+/* شاشة الدخول: زجاج مائي */
+body.glassbg{background:radial-gradient(circle at 88% 6%,#8fbf78 0,transparent 40%),radial-gradient(circle at 8% 95%,#F2A85C 0,transparent 45%),radial-gradient(circle at 25% 45%,#9cc4ea 0,transparent 35%),#dfe6d8 fixed;background-attachment:fixed;min-height:100vh}
+body.glassbg #app h1,body.glassbg #app .m{text-align:center}
+body.glassbg .glogo{display:block;width:190px;margin:18px auto 14px;background:rgba(255,255,255,.55);border-radius:22px;padding:10px 16px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.glogo{display:none}
+body.glassbg #app .card,body.glassbg #app .tabs,body.glassbg #toadmin{background:rgba(255,255,255,.4);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);border:1.2px solid rgba(255,255,255,.75);box-shadow:0 10px 30px rgba(0,0,0,.10),inset 0 1px 0 rgba(255,255,255,.9);border-radius:26px}
+body.glassbg #app .tabs button.on{background:rgba(255,255,255,.85);border-radius:20px}
+body.glassbg #app input,body.glassbg #app select{background:rgba(255,255,255,.62);border-color:rgba(255,255,255,.95);border-radius:16px}
+body.glassbg #app #go{background:rgba(46,59,42,.88);border-radius:18px;box-shadow:0 8px 20px rgba(46,59,42,.3),inset 0 1px 0 rgba(255,255,255,.25)}
+body.glassbg #toadmin{color:var(--g)}
 </style>
 <style>
 .box.w{background:#f1e9fb;box-shadow:inset 0 0 0 1.5px #7b4fb3}.box.w small{color:#6a3fa3}.box.w small::before{background:#7b4fb3}
