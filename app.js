@@ -80,7 +80,9 @@ async function authView(tab, msg) {
   };
   app.innerHTML = `<img class="glogo" src="logo.png" alt="Brown Nose"><h1>أهلاً يا شيف</h1><p class="m">${qb ? esc(pub.units[BOOT.unit].n) + ' · ' + esc((pub.branches.find(b => b.id === qb) || {}).name) + ' — ' : ''}كل حاجة بتسجلها بتتسجل باسمك وبالوقت.</p>
     <div class="tabs"><button data-t="login" class="${tab==='login'?'on':''}">دخول</button><button data-t="register" class="${tab==='register'?'on':''}">تسجيل جديد</button><button data-t="forgot" class="${tab==='forgot'?'on':''}">نسيت الباسوورد</button></div>
-    <div class="card">${f[tab]}</div>`;
+    <div class="card">${f[tab]}</div>
+    <button class="btn o w" id="toadmin" style="margin-top:14px">👨‍🍳 دخول الشيف التنفيذي (الأدمن)</button>`;
+  $('#toadmin').onclick = () => { location.href = './?admin=1'; };
   if (msg) errBox('am', msg);
   app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => authView(b.dataset.t));
   $('#go').onclick = async e => {
@@ -426,7 +428,7 @@ function photosDay() {
 
 /* ===================== طلبية الخضار ===================== */
 const VEG = () => RV.items.filter(i => /HERB|FRUIT|VEG/i.test(i.section || ''));
-const OST = { 'مستني موافقة': ['w', '⏳ مستنية موافقة الشيف عمر'], 'اتوافق': ['k', '✔ اتوافق عليها'], 'اترفض': ['r', '✖ اترفضت'], 'اتشال': ['r', 'اتشال'] };
+const OST = { 'مستني موافقة': ['w', '⏳ مستنية الموافقة'], 'اتوافق': ['k', '✔ اتوافق عليها'], 'اترفض': ['r', '✖ اترفضت'], 'اتشال': ['r', 'اتشال'] };
 function groupOrders(L) { const g = {}; L.forEach(o => (g[o.id] = g[o.id] || []).push(o)); return Object.keys(g).map(k => g[k]).sort((a, b) => a[0].at < b[0].at ? 1 : -1); }
 let OQ = null;
 async function orderStart() {
@@ -441,7 +443,7 @@ function orderView(tab) {
   const its = VEG(), n = Object.values(OQ.q).filter(v => num(v) > 0).length, pendN = new Set((d.orders || []).filter(o => o.status === 'مستني موافقة').map(o => o.id)).size;
   modal(`<div class="hd"><h3>🥬 طلبية خضار</h3><button class="x" aria-label="إغلاق">×</button></div>
     <div class="tabs" style="margin:0 0 10px"><button data-ot="new" class="${tab === 'new' ? 'on' : ''}">طلبية جديدة</button><button data-ot="mine" class="${tab === 'mine' ? 'on' : ''}">طلبياتي${mine.length ? ' (' + mine.length + ')' : ''}</button>${d.approver ? `<button data-ot="appr" class="${tab === 'appr' ? 'on' : ''}">موافقات الفرع${pendN ? ' ⏳' + pendN : ''}</button>` : ''}</div>
-    ${tab === 'new' ? `<p class="hint">اكتب الكمية اللي محتاجها قدام كل صنف وسيب الباقي فاضي. الطلبية بتروح للشيف عمر يوافق عليها، وهو اللي يبعتها للمورد.</p>
+    ${tab === 'new' ? `<p class="hint">اكتب الكمية اللي محتاجها قدام كل صنف وسيب الباقي فاضي. الطلبية بتروح لمدير المطبخ أو الشيف عمر يوافق عليها ويبعتها للمورد. ولو مدير المطبخ هو اللي طالب، الشيف عمر بس اللي يوافق.</p>
     <input id="oqs" placeholder="دوّر على صنف" autocomplete="off">
     <div id="oql">${Object.keys(secs).map(sc => { const L = its.filter(i => String(i.section).toUpperCase().includes(sc.slice(0, 4))); return L.length ? `<div class="rgh">${secs[sc]}</div>` + L.map(i => `<div class="oli" data-nm="${esc(norm((i.ar || '') + ' ' + i.name).toLowerCase())}">${i.img ? `<img data-f="${esc(i.img)}" alt="">` : '<span class="noimg"></span>'}<span class="grow"><b>${esc(i.ar || i.name)}</b><small>${esc(i.name)}</small></span><input type="number" inputmode="decimal" min="0" step="0.1" data-oq="${esc(i.id)}" value="${esc(OQ.q[i.id] || '')}" placeholder="—" aria-label="الكمية"><small class="ou">${esc(i.unit || '')}</small><input class="ocm" data-oc="${esc(i.id)}" value="${esc((OQ.c || {})[i.id] || '')}" maxlength="100" placeholder="💬 كومنت على الصنف ده (اختياري) — مثلاً: حجم صغير"></div>`).join('') : ''; }).join('')}</div>
     <label>تاريخ الطلبية</label><input type="date" id="odt" value="${esc(OQ.date || d.today)}" max="${esc(addD(d.today, 7))}">
