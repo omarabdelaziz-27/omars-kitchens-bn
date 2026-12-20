@@ -163,7 +163,11 @@ const IC = {
   ok: '<circle cx="12" cy="12" r="9"/><path d="M8.5 12l2.4 2.4 4.6-4.8"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 010 6.4M18 14.8c2 .7 3.3 2.5 3.6 5.2"/>',
   grid: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  sheet: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 11h6M10 14.5h6M10 18h4"/><path d="M4 7v14h3"/>',
+  can: '<ellipse cx="12" cy="5.5" rx="6" ry="2.5"/><path d="M6 5.5v13c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-13"/><path d="M6 10.5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',
+  swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>'
 };
 const weekQuizDone = d => (d.quizWeek || []).length > 0;
 const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
@@ -172,7 +176,8 @@ function homeApps(d) {
   const ordPend = (d.orders || []).some(o => o.status === 'مستني موافقة');
   const qz = weekQuizDone(d) ? 0 : 1;
   const apN = d.approver ? new Set((d.orders || []).filter(o => o.status === 'مستني موافقة').map(o => o.id)).size : 0;
-  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['wstb', 'trash', 'الويست', 'c6', 0], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c5', 0]];
+  const dryN = dryNear(d).length;
+  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['shtb', 'sheet', 'تصوير الشيتات', 'c8', 0], ['dryb', 'can', 'المعلبات والدراي', 'c5', dryN], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c7', 0]];
   return A.map(([id, ic, t, c, b]) => `<button class="app" id="${id}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${t}</span></button>`).join('');
 }
 function homeView(note) {
@@ -184,7 +189,7 @@ function homeView(note) {
     <div class="units">${d.units.map(u => { const s = unitStats(u); return `<button class="unit" data-u="${esc(u.id)}"><b>${esc(u.name)}</b><span class="en">${esc(u.en)}</span>
       <div class="pills"><span class="pill">${s.n} صنف</span>${s.r ? `<span class="pill r">${s.r} منتهي</span>` : ''}${s.o ? `<span class="pill o">${s.o} قرب ينتهي</span>` : ''}${s.w ? `<span class="pill w">${s.w} في غير مكانه</span>` : ''}
       <span class="pill ${s.t === d.settings.checks.length ? 'k' : ''}">الحرارة ${s.t}/${d.settings.checks.length}</span></div></button>`; }).join('')}</div>`;
-  $('#recb').onclick = () => recipesList(); $('#rcvb').onclick = recvStart; $('#qzb').onclick = quizStart; $('#secb').onclick = photosDay; $('#ordb').onclick = () => { if (S.d.approver && (S.d.orders || []).some(o => o.status === 'مستني موافقة')) { orderStart().then(() => orderView('appr')); } else orderStart(); }; $('#wstb').onclick = wasteStart; pushCard();
+  $('#recb').onclick = () => recipesList(); $('#rcvb').onclick = recvStart; $('#qzb').onclick = quizStart; $('#secb').onclick = photosDay; $('#ordb').onclick = () => { if (S.d.approver && (S.d.orders || []).some(o => o.status === 'مستني موافقة')) { orderStart().then(() => orderView('appr')); } else orderStart(); }; $('#shtb').onclick = sheetsMenu; $('#dryb').onclick = dryStart; pushCard();
   bindAlerts(d);
   app.querySelectorAll('.unit').forEach(b => b.onclick = () => { S.unit = b.dataset.u; S.note = ''; unitView(); window.scrollTo(0, 0); });
   app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveForm(d.batches.find(x => x.id === b.dataset.mv)));
@@ -642,6 +647,240 @@ function wasteLine(i) {
   $('#wok').onclick = () => { const n = $('#wn').value.trim(), q = $('#wq').value; if (!n || !(num(q) > 0)) return errBox('am', 'اكتب الصنف والكمية'); Object.assign(l, { name: n, qty: num(q), unit: $('#wu').value, reason: $('#wr').value.trim(), sure: true }); back(); };
   $('#wdel').onclick = () => { if (l.ocrText != null) WS.removed.push({ ocrText: l.ocrText, ocrQty: l.ocrQty }); WS.lines.splice(i, 1); back(); };
 }
+
+/* ===================== تصوير الشيتات: التجهيزات / التحويل / الاستلام (+ الويست) ===================== */
+const SHK = { prep: ['🍳', 'شيت التجهيزات', 'التجهيزات بتتسجل وتدخل التلاجة بتاريخ التجهيز، والصلاحية بتتحسب لوحدها.'], trans: ['🔁', 'شيت التحويل', 'التحويل من المطبخ للبار أو لفرع تاني.'], recv: ['📦', 'شيت الاستلام', 'البضاعة اللي وصلت من الموردين، من الشيت الورق.'] };
+let SH = null;
+function sheetsMenu() {
+  modal(`<div class="hd"><h3>📄 تصوير الشيتات</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <p class="hint">صوّر الشيت الورق، والسيستم هيقراه ويسجّله. راجع كل سطر قبل ما تحفظ.</p>
+    <div class="list">${Object.keys(SHK).map(k => `<button class="li" data-sk="${k}"><b class="grow">${SHK[k][0]} ${SHK[k][1]}</b><span class="s">${esc(SHK[k][2])}</span></button>`).join('')}
+    <button class="li" data-sk="waste"><b class="grow">🗑 شيت الويست (الهالك)</b><span class="s">الهالك والويست من الشيت الورق.</span></button></div>${S.d.approver ? '<div id="xbox" style="margin-top:12px"></div>' : ''}`);
+  if (S.d.approver) exportBox($('#xbox'), { token: S.tok }, S.d.me.branch, S.d.today);
+  $('#sheet').querySelectorAll('[data-sk]').forEach(b => b.onclick = () => b.dataset.sk === 'waste' ? wasteStart() : sheetStart(b.dataset.sk));
+}
+function sheetStart(kind) { if (!SH || SH.kind !== kind) SH = { kind, b64: '', lines: [], date: S.d.today, read: false }; sheetView(); }
+const shHist = kind => groupBy(kind === 'prep' ? S.d.prep || [] : kind === 'trans' ? S.d.trans || [] : (S.d.rsheet || []).map(r => Object.assign({ sheet: r.rcpt }, r)), 'sheet');
+const shName = l => l.name || l.itemName || l.item || '—';
+function shLineTxt(kind, l) {
+  if (kind === 'prep') { const s = S.d.slots.find(x => x.id === l.slot); return s ? '📍 ' + s.full : '📍 اختار المكان'; }
+  if (kind === 'trans') return (l.from || 'المطبخ') + ' ← ' + (l.to || 'البار') + (l.note ? ' · ' + l.note : '');
+  return (l.supplier || 'من غير مورد') + (l.expiry ? ' · صلاحية ' + dmy(l.expiry) : '') + (l.rejected ? ' · مرفوض' : '');
+}
+const shMissing = (kind, l) => !l.name || !(num(l.qty) > 0) || (kind === 'prep' && (!l.slot || !l.uom));
+function sheetView(tab) {
+  const k = SH.kind, K = SHK[k]; tab = tab || 'new';
+  const hist = shHist(k);
+  modal(`<div class="hd"><h3>${K[0]} ${K[1]}</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <div class="tabs" style="margin:0 0 10px"><button data-st="new" class="${tab === 'new' ? 'on' : ''}">شيت جديد</button><button data-st="hist" class="${tab === 'hist' ? 'on' : ''}">اللي اتسجل${hist.length ? ' (' + hist.length + ')' : ''}</button></div>
+    ${tab === 'new' ? `<p class="hint">${esc(K[2])} صوّر الشيت كله واضح، وراجع كل سطر وعدّل اللي غلط قبل ما تحفظ.</p>
+    <div class="row"><button class="btn o" id="scam">📷 ${SH.b64 ? 'صوّر تاني' : 'صوّر الشيت'}</button>${SH.b64 ? '<span class="pill k">✓ الصورة جاهزة</span>' : ''}</div>${camInput('scin')}
+    ${SH.b64 ? `<button class="btn w" id="srd" style="margin-top:10px;background:#fdf2e6;color:#a85d16">🤖 ${SH.read ? 'اقرا الشيت تاني' : 'اقرا الشيت واملا الأصناف'}</button>` : ''}
+    <label>تاريخ الشيت</label><input type="date" id="sdt" value="${esc(SH.date)}" max="${esc(S.d.today)}">
+    <h4 class="rh">الأصناف (${SH.lines.length})</h4>
+    <div class="list">${SH.lines.map((l, i) => { const ed = l.ocrText != null && (String(num(l.qty)) !== String(l.ocrQty) || l.name !== l.ocrText);
+      return `<button class="li wl" data-sl="${i}"><span class="grow" style="text-align:start"><b>${esc(l.name || '—')}</b><small>${esc(shLineTxt(k, l))}</small>${l.ocrText != null ? `<small class="tro">🤖 الشيت: ${esc(l.ocrText)} = ${esc(l.ocrQty === '' ? '?' : l.ocrQty)} ${esc(l.ocrUnit || '')}</small>` : ''}</span><span dir="ltr"><b>${esc(l.qty === '' ? '?' : l.qty)}</b> ${esc(k === 'prep' ? l.uom || '' : l.unit || '')}</span>${ed ? '<span class="pill w">اتعدّل</span>' : ''}${l.sure === false ? '<span class="pill o">راجعه</span>' : ''}${shMissing(k, l) ? '<span class="pill r">ناقص</span>' : ''}</button>`; }).join('') || '<div class="empty">لسه مفيش أصناف — صوّر الشيت واقراه، أو ضيف بإيدك</div>'}</div>
+    <button class="btn o w" id="sadd" style="margin-top:8px">+ ضيف صنف بإيدك</button>
+    <div id="am" hidden></div>
+    <button class="btn w" id="sgo" style="margin-top:12px">حفظ الشيت (${SH.lines.length} صنف)</button>`
+    : `<div class="list">${hist.map(L => `<div class="card"><div class="top"><b>${dmy(L[0].date)}</b><span class="s">${esc(L[0].by)} · ${esc(h12(String(L[0].at).slice(11)))}</span></div><table class="rt">${L.map(w => `<tr class="${w.result === 'مرفوض' ? 'bad' : ''}"><td>${esc(shName(w))}<br><small>${esc(k === 'prep' ? w.place + ' · ينتهي ' + dmy(w.exp) : k === 'trans' ? w.from + ' ← ' + w.to : (w.supplier || '') + (w.result === 'مرفوض' ? ' · مرفوض' : ''))}</small></td><td dir="ltr">${esc(w.qty)} ${esc(w.unit || '')}</td><td>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 ${esc(w.ocr)}</small>` : ''}</td></tr>`).join('')}</table></div>`).join('') || '<div class="empty">مفيش حاجة اتسجلت في آخر أسبوع</div>'}</div>`}`);
+  $('#sheet').querySelectorAll('[data-st]').forEach(b => b.onclick = () => sheetView(b.dataset.st));
+  if (tab !== 'new') return;
+  $('#sdt').onchange = e => SH.date = e.target.value;
+  $('#scam').onclick = () => $('#scin').click();
+  $('#scin').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { SH.b64 = await shrinkImg(f, 1800, 0.8); SH.read = false; sheetView(); } catch (m) { errBox('am', m); } };
+  if ($('#srd')) $('#srd').onclick = async () => {
+    if (!navigator.onLine) return toast('قراءة الشيت محتاجة نت');
+    const b = $('#srd'); b.disabled = true; b.textContent = '⏳ بيقرا الشيت…';
+    try { const r = await call('readSheet', { token: S.tok, kind: k, b64: SH.b64 });
+      SH.lines = r.lines.map(l => { const o = { name: k === 'prep' ? (l.item || l.text) : l.text, qty: l.qty, unit: l.unit, item: k === 'prep' ? '' : l.item, from: l.from, to: l.to, note: l.note, supplier: l.supplier, expiry: l.expiry, rejected: l.rejected, sure: l.sure, ocrText: k === 'prep' ? (l.item || l.text) : l.text, ocrQty: l.qty, ocrUnit: l.unit };
+        if (k === 'prep') { o.uom = guessUom(l.unit); o.slot = prepHome(o.name); } return o; });
+      if (r.date) SH.date = r.date; SH.read = true; sheetView(); toast(`اتقرا ${SH.lines.length} صنف — راجعهم`);
+    } catch (m) { b.disabled = false; b.textContent = '🤖 اقرا الشيت واملا الأصناف'; errBox('am', m); }
+  };
+  $('#sheet').querySelectorAll('[data-sl]').forEach(b => b.onclick = () => sheetLine(+b.dataset.sl));
+  $('#sadd').onclick = () => { SH.lines.push({ name: '', qty: '', unit: '', uom: k === 'prep' ? 'كجم' : '' }); sheetLine(SH.lines.length - 1, true); };
+  $('#sgo').onclick = async () => {
+    if (!SH.lines.length) return errBox('am', 'مفيش أصناف');
+    const bad = SH.lines.findIndex(l => shMissing(k, l)); if (bad >= 0) return errBox('am', 'كمّل البيانات في: ' + (SH.lines[bad].name || 'سطر ' + (bad + 1)));
+    if (!navigator.onLine) return errBox('am', 'حفظ الشيت محتاج نت (عشان صورة الشيت)');
+    const b = $('#sgo'); b.disabled = true; b.textContent = '⏳ بيحفظ…';
+    try { await call('saveSheet', { token: S.tok, kind: k, id: { prep: 'P', trans: 'T', recv: 'R' }[k] + rid(), date: SH.date, b64: SH.b64, at: nowStr(), lines: SH.lines.map(l => ({ name: l.name, qty: num(l.qty), unit: l.unit, uom: l.uom, slot: l.slot, item: l.item || '', from: l.from, to: l.to, note: l.note, supplier: l.supplier, expiry: l.expiry, rejected: !!l.rejected, ocrText: l.ocrText, ocrQty: l.ocrQty, ocrUnit: l.ocrUnit })) });
+      SH = null; toast('الشيت اتسجل ✔'); await syncNow(); SH = { kind: k, b64: '', lines: [], date: S.d.today }; sheetView('hist');
+    } catch (m) { b.disabled = false; b.textContent = 'حفظ الشيت'; errBox('am', m); }
+  };
+}
+function guessUom(u) { const s = String(u || ''); const U = S.d.uoms || []; if (U.indexOf(s) >= 0) return s; if (/كيلو|كجم|kg/i.test(s)) return 'كجم'; if (/جرام|جم|gm|g\b/i.test(s)) return 'جرام'; if (/لتر|lt|l\b/i.test(s)) return 'لتر'; if (/علب/.test(s)) return 'علبة'; if (/كيس/.test(s)) return 'كيس'; if (/فاكيوم|vac/i.test(s)) return 'فاكيوم'; if (/عدد|قطع|pcs/i.test(s)) return 'قطعة'; return 'كجم'; }
+function prepHome(name) { const d = S.d, n = String(name || ''); const s = d.slots.find(x => (x.items || []).indexOf(normA(n)) >= 0) || d.slots.find(x => (x.items || []).some(i => i && normA(n).indexOf(i) >= 0)); return s ? s.id : ''; }
+function sheetLine(i, isNew) {
+  const k = SH.kind, l = SH.lines[i], d = S.d;
+  const fld = k === 'prep' ? `<label>التجهيزة</label><input id="ln" list="lifel" value="${esc(l.name)}" maxlength="60"><datalist id="lifel">${[...new Set(d.life.map(x => x.n))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <div class="row"><div class="grow"><label>الكمية</label><input id="lq" type="number" inputmode="decimal" min="0" step="any" value="${esc(l.qty)}"></div><div class="grow"><label>الوحدة</label><select id="lu">${(d.uoms || []).map(u => `<option ${u === l.uom ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></div></div>
+      <label>هتتحط فين؟</label><select id="lsl"><option value="">— اختار التلاجة والخانة —</option>${slotOptions(d, l.slot)}</select>`
+    : `<label>الصنف</label><input id="ln" value="${esc(l.name)}" maxlength="80">
+      <div class="row"><div class="grow"><label>الكمية</label><input id="lq" type="number" inputmode="decimal" min="0" step="any" value="${esc(l.qty)}"></div><div class="grow"><label>الوحدة</label><input id="lu" value="${esc(l.unit || '')}" maxlength="12" placeholder="كجم / عدد / علبة"></div></div>` +
+      (k === 'trans' ? `<div class="row"><div class="grow"><label>من</label><input id="lf" value="${esc(l.from || 'المطبخ')}" maxlength="40"></div><div class="grow"><label>إلى</label><input id="lt" value="${esc(l.to || 'البار')}" maxlength="40"></div></div><label>ملاحظة</label><input id="lo" value="${esc(l.note || '')}" maxlength="120">`
+        : `<label>المورد</label><input id="lsp" value="${esc(l.supplier || '')}" maxlength="60"><label>تاريخ الصلاحية (لو مكتوب)</label><input type="date" id="lx" value="${esc(l.expiry || '')}"><label class="chk"><input type="checkbox" id="lr" ${l.rejected ? 'checked' : ''}> الصنف ده اترفض</label><label>ملاحظة</label><input id="lo" value="${esc(l.note || '')}" maxlength="120">`);
+  modal(`<div class="hd"><h3>${SHK[k][0]} صنف</h3><button class="x" aria-label="إغلاق">×</button></div>
+    ${l.ocrText != null ? `<div class="warn" style="background:#fdf2e6;color:#a85d16">🤖 في الشيت: <b>${esc(l.ocrText)}</b> = ${esc(l.ocrQty === '' ? '?' : l.ocrQty)} ${esc(l.ocrUnit || '')}<br><small>لو عدّلت، الشيف التنفيذي هيشوف القراءة الأصلية وتعديلك.</small></div>` : ''}
+    ${fld}<div id="am" hidden></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="lok">تمام</button><button class="btn r" id="ldel">شيل</button></div>`);
+  if (k === 'prep') $('#ln').onchange = () => { const h = prepHome($('#ln').value); if (h && !$('#lsl').value) $('#lsl').value = h; };
+  $('#sheet').querySelector('.x').onclick = () => { if (isNew && !l.name) SH.lines.splice(i, 1); sheetView(); };
+  $('#lok').onclick = () => { const n = $('#ln').value.trim(), q = $('#lq').value; if (!n || !(num(q) > 0)) return errBox('am', 'اكتب الصنف والكمية');
+    const o = { name: n, qty: num(q), sure: true };
+    if (k === 'prep') { if (!$('#lsl').value) return errBox('am', 'اختار هتتحط فين'); Object.assign(o, { uom: $('#lu').value, slot: $('#lsl').value }); }
+    else { o.unit = $('#lu').value.trim(); o.note = $('#lo').value.trim(); if (k === 'trans') Object.assign(o, { from: $('#lf').value.trim(), to: $('#lt').value.trim() }); else Object.assign(o, { supplier: $('#lsp').value.trim(), expiry: $('#lx').value, rejected: $('#lr').checked }); }
+    Object.assign(l, o); sheetView(); };
+  $('#ldel').onclick = () => { SH.lines.splice(i, 1); sheetView(); };
+}
+const normA = s => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+
+/* ===================== المعلبات والدراي: صورة التاريخ ← إشعار قبل الانتهاء ===================== */
+const dryLim = (d, days) => { const t = new Date(d.today + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + (days || 7)); return t.toISOString().slice(0, 10); };
+const dryNear = d => (d.dry || []).filter(x => x.status === 'active' && x.exp <= dryLim(d, d.dryDays));
+const dryNearA = () => (A.d && A.d.dry || []).filter(x => x.branch === A.br && x.status === 'active' && x.exp <= dryLim(A.d, A.d.dryDays));
+const dryPill = (x, d) => x.exp < d.today ? '<span class="pill r">انتهى</span>' : x.exp <= dryLim(d, d.dryDays) ? `<span class="pill o">ينتهي ${dmy(x.exp)}</span>` : `<span class="pill k">ينتهي ${dmy(x.exp)}</span>`;
+let DR = null;
+function dryStart() {
+  const d = S.d, L = (d.dry || []).slice().sort((a, b) => a.exp < b.exp ? -1 : 1);
+  modal(`<div class="hd"><h3>🥫 المعلبات والدراي</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <p class="hint">صوّر الجزء اللي عليه تاريخ الإنتاج والانتهاء، والسيستم هيقراه وينبّهك قبل الانتهاء بـ ${d.dryDays || 7} أيام. استخدم الأقدم انتهاءً الأول.</p>
+    <button class="btn w" id="dnew">📷 + صنف جديد</button>
+    <h4 class="rh">في المخزن (${L.length})</h4>
+    <div class="list">${L.map((x, i) => `<div class="li"><span class="grow" style="text-align:start"><b>${esc(x.item)}</b><small>${esc(x.qty)} ${esc(x.unit || '')}${x.prod ? ' · إنتاج ' + dmy(x.prod) : ''} · ${esc(x.by)}</small></span>${i === 0 ? '<span class="fifo">استخدم الأول</span>' : ''}${dryPill(x, d)}<div class="row" style="gap:6px;width:100%;margin-top:6px">${x.photo ? `<button class="mini" data-img="${esc(x.photo)}">📷</button>` : ''}<button class="mini" data-dd="${esc(x.id)}" data-op="done">خلص ✔</button><button class="mini" data-dd="${esc(x.id)}" data-op="waste">اتشال هالك</button></div></div>`).join('') || '<div class="empty">لسه مفيش أصناف متسجلة</div>'}</div><div id="am" hidden></div>`);
+  $('#dnew').onclick = () => { DR = { b64: '', item: '', qty: '', unit: 'علبة', prod: '', exp: '' }; dryForm(); };
+  $('#sheet').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'تاريخ الصنف'));
+  $('#sheet').querySelectorAll('[data-dd]').forEach(b => b.onclick = async () => { if (!navigator.onLine) return toast('محتاج نت');
+    b.disabled = true; try { await call('dryDone', { token: S.tok, id: b.dataset.dd, op: b.dataset.op }); await syncNow(); dryStart(); } catch (m) { b.disabled = false; errBox('am', m); } });
+}
+async function dryForm() {
+  if (typeof RV !== 'undefined' && !RV.items.length && navigator.onLine) { try { await loadItems(true); } catch (e) { } }
+  const names = [...new Set(((typeof RV !== 'undefined' && RV.items) || []).map(i => i.ar || i.name).filter(Boolean))];
+  modal(`<div class="hd"><h3>🥫 صنف جديد</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <div class="row"><button class="btn o" id="dcam">📷 ${DR.b64 ? 'صوّر تاني' : 'صوّر التاريخ اللي على العبوة'}</button>${DR.b64 ? '<span class="pill k">✓ الصورة جاهزة</span>' : ''}</div>${camInput('dcin')}
+    ${DR.b64 ? `<button class="btn w" id="drd" style="margin-top:10px;background:#fdf2e6;color:#a85d16">🤖 ${DR.ocrExp != null ? 'اقرا التاريخ تاني' : 'اقرا التاريخ'}</button>` : ''}
+    ${DR.ocrExp != null ? `<div class="warn" style="background:#fdf2e6;color:#a85d16;margin-top:8px">🤖 اتقرا: إنتاج <b>${esc(DR.prodText || DR.ocrProd || '—')}</b> · انتهاء <b>${esc(DR.expText || DR.ocrExp || '—')}</b><br><small>راجعهم وصلّح لو غلط.</small></div>` : ''}
+    <label>الصنف</label><input id="di" list="dryl" value="${esc(DR.item)}" maxlength="60" placeholder="مثلاً: تونة، ذرة، مكرونة"><datalist id="dryl">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="row"><div class="grow"><label>الكمية</label><input id="dq" type="number" inputmode="decimal" min="0" step="any" value="${esc(DR.qty)}"></div><div class="grow"><label>الوحدة</label><select id="du">${['علبة', 'كيس', 'باكو', 'برطمان', 'كرتونة', 'كجم', 'قطعة'].map(u => `<option ${u === DR.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></div></div>
+    <div class="row"><div class="grow"><label>تاريخ الإنتاج</label><input type="date" id="dp" value="${esc(DR.prod)}"></div><div class="grow"><label>تاريخ الانتهاء</label><input type="date" id="de" value="${esc(DR.exp)}"></div></div>
+    <div id="am" hidden></div><button class="btn w" id="dgo" style="margin-top:12px">حفظ</button>`);
+  const keep = () => Object.assign(DR, { item: $('#di').value.trim(), qty: $('#dq').value, unit: $('#du').value, prod: $('#dp').value, exp: $('#de').value });
+  $('#sheet').querySelector('.x').onclick = () => { DR = null; dryStart(); };
+  $('#dcam').onclick = () => $('#dcin').click();
+  $('#dcin').onchange = async e => { const f = e.target.files[0]; if (!f) return; keep(); try { DR.b64 = await shrinkImg(f, 1400, 0.85); dryForm(); } catch (m) { errBox('am', m); } };
+  if ($('#drd')) $('#drd').onclick = async () => { if (!navigator.onLine) return toast('قراءة التاريخ محتاجة نت'); keep();
+    const b = $('#drd'); b.disabled = true; b.textContent = '⏳ بيقرا التاريخ…';
+    try { const r = await call('readDates', { token: S.tok, b64: DR.b64 }); Object.assign(DR, { ocrProd: r.prod, ocrExp: r.exp, prodText: r.prodText, expText: r.expText, prod: r.prod || DR.prod, exp: r.exp || DR.exp, item: DR.item || r.name || '' });
+      dryForm(); if (!r.exp) errBox('am', 'مقدرتش أقرا تاريخ الانتهاء — اكتبه بإيدك أو صوّر أقرب'); } catch (m) { b.disabled = false; b.textContent = '🤖 اقرا التاريخ'; errBox('am', m); } };
+  $('#dgo').onclick = async () => { keep();
+    if (!DR.item || !(num(DR.qty) > 0) || !DR.exp) return errBox('am', 'اكتب الصنف والكمية وتاريخ الانتهاء');
+    if (DR.prod && DR.prod > DR.exp) return errBox('am', 'تاريخ الإنتاج بعد الانتهاء؟ راجعهم');
+    if (!navigator.onLine) return errBox('am', 'الحفظ محتاج نت');
+    const b = $('#dgo'); b.disabled = true; b.textContent = '⏳ بيحفظ…';
+    try { await call('dryAdd', { token: S.tok, id: 'D' + rid(), item: DR.item, qty: num(DR.qty), unit: DR.unit, prod: DR.prod, exp: DR.exp, b64: DR.b64, at: nowStr(), ocrProd: DR.ocrProd, ocrExp: DR.ocrExp });
+      DR = null; toast('اتسجل ✔'); await syncNow(); dryStart(); } catch (m) { b.disabled = false; b.textContent = 'حفظ'; errBox('am', m); } };
+}
+
+/* ===================== الأدمن: التجهيزات والتحويل / المعلبات / الجدول ===================== */
+function sheetsTab() {
+  const d = A.d, P = groupBy((d.prep || []).filter(x => x.branch === A.br), 'sheet'), Tr = groupBy((d.trans || []).filter(x => x.branch === A.br), 'sheet');
+  const card = (L, t, sub) => { const h = L[0], ed = L.filter(w => w.edited === 'نعم').length; return `<div class="card rcv"><div class="top"><b>${t} ${dmy(h.date)}</b>${ed ? `<span class="pill w">🤖 ${ed} تعديل على القراءة</span>` : ''}</div><div class="s">${esc(h.by)} · اتسجل ${dmy(String(h.at).slice(0, 10))} ${esc(h12(String(h.at).slice(11)))}</div>
+    <table class="rt">${L.map(w => `<tr><td>${esc(w.itemName || w.item)}<br><small>${esc(sub(w))}</small></td><td dir="ltr">${esc(w.qty)} ${esc(w.unit || '')}</td><td>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 الشيت: ${esc(w.ocr)}</small>` : w.edited === 'اتضاف بإيد الشيف' ? '<small class="tro">اتضاف بإيد الشيف</small>' : ''}</td></tr>`).join('')}</table>${h.photo ? `<button class="mini" data-img="${esc(h.photo)}">🧾 صورة الشيت</button>` : ''}</div>`; };
+  $('#tab').innerHTML = `<div id="xbox"></div><h2>🍳 شيتات التجهيزات (آخر 30 يوم)</h2>${P.map(L => card(L, 'تجهيزات', w => w.place + ' · ينتهي ' + dmy(w.exp))).join('') || '<div class="list"><div class="empty">مفيش</div></div>'}
+    <h2>🔁 شيتات التحويل</h2>${Tr.map(L => card(L, 'تحويل', w => w.from + ' ← ' + w.to + (w.note ? ' · ' + w.note : ''))).join('') || '<div class="list"><div class="empty">مفيش</div></div>'}`;
+  $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'الشيت'));
+  exportBox($('#xbox'), { atoken: A.tok }, A.br, d.today);
+}
+function dryTab() {
+  const d = A.d, L = (d.dry || []).filter(x => x.branch === A.br && x.status === 'active').sort((a, b) => a.exp < b.exp ? -1 : 1), done = (d.dry || []).filter(x => x.branch === A.br && x.status !== 'active');
+  $('#tab').innerHTML = `<p class="hint">الإشعار بينزل للفرع قبل الانتهاء بـ ${d.dryDays || 7} أيام (تقدر تغيّرها من الإعدادات: dry_days).</p><h2>في المخزن (${L.length})</h2><div class="list">${L.map(x => `<div class="li"><span class="grow" style="text-align:start"><b>${esc(x.item)}</b><small>${esc(x.qty)} ${esc(x.unit || '')}${x.prod ? ' · إنتاج ' + dmy(x.prod) : ''} · ${esc(x.by)}${x.edited === 'نعم' ? ' · 🤖 الشيف عدّل القراءة (' + esc(x.ocr) + ')' : ''}</small></span>${dryPill(x, d)}${x.photo ? `<button class="mini" data-img="${esc(x.photo)}">📷</button>` : ''}</div>`).join('') || '<div class="empty">مفيش</div>'}</div>
+    ${done.length ? `<h2>خلص / اتشال (آخر 30 يوم)</h2><div class="list">${done.map(x => `<div class="li"><b class="grow">${esc(x.item)}</b><span>${esc(x.qty)} ${esc(x.unit || '')}</span><span class="pill ${x.status === 'خلص' ? 'k' : 'r'}">${esc(x.status)}</span><div class="s">${esc(x.doneAt)}</div></div>`).join('')}</div>` : ''}`;
+  $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'تاريخ الصنف'));
+}
+const DAYS = ['السبت', 'الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة'];
+let SCH = null;
+function schedTab() {
+  const d = A.d, br = A.br;
+  if (!SCH || SCH.br !== br) { const w = d.weekStart, has = (d.sched || []).some(r => r.branch === br && r.week === addD(w, 7)); SCH = { br, week: has ? addD(w, 7) : w, b64: '', mime: '', rows: null }; }
+  const users = d.users.filter(u => (u.branch || 'd5') === br && u.status !== 'rejected');
+  if (!SCH.rows) { const S0 = (d.sched || []).filter(r => r.branch === br && r.week === SCH.week); SCH.rows = users.map(u => ({ user: u.username, name: u.name, off: S0.filter(r => r.user === u.username && r.off === 'إجازة').map(r => r.date) })); SCH.saved = S0.length > 0; }
+  const dd = [0, 1, 2, 3, 4, 5, 6].map(i => addD(SCH.week, i)), t = d.today;
+  const offT = (d.sched || []).filter(r => r.branch === br && r.date === t && r.off === 'إجازة').map(r => r.name);
+  $('#tab').innerHTML = `<p class="hint">ارفع صورة أو PDF الجدول، والسيستم يقرا مين إجازة إمتى. الشيف اللي إجازة مش هيوصله أي إشعار في يوم إجازته. لو الأسبوع ماتسجلش، بيفضل زي الأسبوع اللي فات.</p>
+    ${offT.length ? `<div class="warn" style="background:#eef4ff;color:#1d4f91">🏖 إجازة النهارده: ${esc(offT.join('، '))}</div>` : ''}
+    <div class="row" style="align-items:end"><div class="grow"><label>الأسبوع (من السبت)</label><select id="scw">${[-7, 0, 7, 14].map(n => addD(d.weekStart, n)).map(w => `<option value="${w}" ${w === SCH.week ? 'selected' : ''}>${dmy(w)} ← ${dmy(addD(w, 6))}</option>`).join('')}</select></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn o" id="scf">📎 ${SCH.b64 ? 'غيّر الملف' : 'صورة أو PDF الجدول'}</button>${SCH.b64 ? '<span class="pill k">✓ جاهز</span>' : ''}${SCH.saved ? '<span class="pill k">متسجل</span>' : '<span class="pill o">لسه ماتسجلش</span>'}</div><input type="file" id="scin" accept="image/*,application/pdf" hidden>
+    ${SCH.b64 ? `<button class="btn w" id="scr" style="margin-top:10px;background:#fdf2e6;color:#a85d16">🤖 اقرا الجدول</button>` : ''}
+    ${SCH.unmatched && SCH.unmatched.length ? `<div class="warn">أسماء في الجدول مش لاقيلها شيف في السيستم: ${esc(SCH.unmatched.join('، '))}</div>` : ''}
+    <div class="scroll"><table class="sch"><tr><th>الشيف</th>${dd.map((x, i) => `<th>${DAYS[i]}<br><small>${dmy(x).slice(0, 5)}</small></th>`).join('')}</tr>
+    ${SCH.rows.map((r, ri) => `<tr><td>${esc(r.name)}</td>${dd.map(x => `<td><button class="sd ${r.off.indexOf(x) >= 0 ? 'off' : ''}" data-r="${ri}" data-d="${x}">${r.off.indexOf(x) >= 0 ? 'إجازة' : '✓'}</button></td>`).join('')}</tr>`).join('') || `<tr><td colspan="8">مفيش شيفات في الفرع ده</td></tr>`}</table></div>
+    <p class="hint">دوس على أي خانة تقلبها بين شغال وإجازة.</p><div id="am" hidden></div>
+    <button class="btn w" id="scs" style="margin-top:8px">حفظ جدول الأسبوع</button>`;
+  $('#scw').onchange = e => { SCH = { br, week: e.target.value, b64: '', mime: '', rows: null }; schedTab(); };
+  $('#scf').onclick = () => $('#scin').click();
+  $('#scin').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+    try { if (f.type === 'application/pdf') { if (f.size > 4e6) throw 'الملف كبير قوي'; SCH.b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); }); SCH.mime = 'application/pdf'; }
+      else { SCH.b64 = await shrinkImg(f, 2000, 0.85); SCH.mime = 'image/jpeg'; } schedTab(); } catch (m) { errBox('am', m); } };
+  if ($('#scr')) $('#scr').onclick = async () => { const b = $('#scr'); b.disabled = true; b.textContent = '⏳ بيقرا الجدول…';
+    try { const r = await call('readSched', { atoken: A.tok, branch: br, week: SCH.week, b64: SCH.b64, mime: SCH.mime });
+      if (r.week !== SCH.week) SCH.week = r.week;
+      const dd2 = [0, 1, 2, 3, 4, 5, 6].map(i => addD(SCH.week, i));
+      SCH.rows = users.map(u => { const p = r.people.find(x => x.user === u.username); return { user: u.username, name: u.name, off: p ? p.off.filter(x => dd2.indexOf(x) >= 0) : [] }; });
+      SCH.unmatched = r.people.filter(x => !x.user).map(x => x.name); toast('اتقرا ✔ — راجع وبعدين احفظ'); schedTab();
+    } catch (m) { b.disabled = false; b.textContent = '🤖 اقرا الجدول'; errBox('am', m); } };
+  $('#tab').querySelectorAll('.sd').forEach(b => b.onclick = () => { const r = SCH.rows[+b.dataset.r], x = b.dataset.d, i = r.off.indexOf(x); if (i >= 0) r.off.splice(i, 1); else r.off.push(x); schedTab(); });
+  $('#scs').onclick = async () => { const b = $('#scs'); b.disabled = true; b.textContent = '⏳ بيحفظ…';
+    try { await call('schedSave', { atoken: A.tok, branch: br, week: SCH.week, rows: SCH.rows.map(r => ({ user: r.user, off: r.off })), b64: SCH.b64, mime: SCH.mime }); toast('الجدول اتحفظ ✔'); SCH = null; await adminLoad(); }
+    catch (m) { b.disabled = false; b.textContent = 'حفظ جدول الأسبوع'; errBox('am', m); } };
+}
+
+
+/* ===================== تنزيل السجلات Excel (للعجز والزيادة) ===================== */
+function expRanges(today) {
+  const d = s => new Date(s + 'T12:00:00Z'), f = x => x.toISOString().slice(0, 10), t = d(today);
+  const ws = new Date(t); ws.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 1) % 7)); // السبت
+  const lwS = new Date(ws); lwS.setUTCDate(ws.getUTCDate() - 7); const lwE = new Date(ws); lwE.setUTCDate(ws.getUTCDate() - 1);
+  const mS = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1)), pmS = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 1, 1)), pmE = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 0));
+  return [['الأسبوع اللي فات', f(lwS), f(lwE)], ['الأسبوع ده', f(ws), today], ['الشهر اللي فات', f(pmS), f(pmE)], ['الشهر ده', f(mS), today]];
+}
+function exportBox(el, auth, branch, today) {
+  const R = expRanges(today);
+  el.innerHTML = `<div class="card"><h3 style="margin:0 0 4px">⬇ تنزيل السجلات (Excel)</h3><p class="hint" style="margin:0 0 8px">الاستلام والويست والتحويلات والتجهيزات، مع ملخص لكل صنف — عشان شيت العجز والزيادة.</p>
+    <div class="row" style="flex-wrap:wrap;gap:6px">${R.map((r, i) => `<button class="mini" data-xr="${i}">${r[0]}</button>`).join('')}</div>
+    <div class="row"><div class="grow"><label>من</label><input type="date" id="xf" value="${R[0][1]}" max="${today}"></div><div class="grow"><label>إلى</label><input type="date" id="xt" value="${R[0][2]}" max="${today}"></div></div>
+    <div id="xm" hidden></div><button class="btn w" id="xgo" style="margin-top:10px">⬇ نزّل ملف Excel</button></div>`;
+  el.querySelectorAll('[data-xr]').forEach(b => b.onclick = () => { const r = R[+b.dataset.xr]; el.querySelector('#xf').value = r[1]; el.querySelector('#xt').value = r[2]; });
+  el.querySelector('#xgo').onclick = async () => {
+    const b = el.querySelector('#xgo'), from = el.querySelector('#xf').value, to = el.querySelector('#xt').value;
+    if (!navigator.onLine) return errBox('xm', 'التنزيل محتاج نت');
+    b.disabled = true; b.textContent = '⏳ بيجهّز الملف…';
+    try { const r = await call('exportData', Object.assign({ branch, from, to }, auth)); await loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); const name = xlsxBuild(r); toast('اتنزل ' + name); }
+    catch (m) { errBox('xm', m); } b.disabled = false; b.textContent = '⬇ نزّل ملف Excel';
+  };
+}
+function xlsxBuild(r) {
+  const X = window.XLSX, wb = X.utils.book_new(), title = `${r.branch} · من ${dmy(r.from)} إلى ${dmy(r.to)}`;
+  const sign = [[], ['Approved by / اعتماد:'], ['Omar Abd El-Aziz – Executive Chef']];
+  const nz = v => typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
+  const add = (name, head, rows, widths) => { const ws = X.utils.aoa_to_sheet([[name + ' — ' + title], [], head].concat(rows.length ? rows.map(r => r.map(nz)) : [['مفيش']]).concat(sign)); ws['!cols'] = widths.map(w => ({ wch: w })); ws['!views'] = [{ RTL: true }]; wb.Workbook = wb.Workbook || { Views: [{ RTL: true }] }; X.utils.book_append_sheet(wb, ws, name); };
+  const key = (code, name, unit) => (code || name) + '|' + unit, S = {};
+  const put = (code, name, unit, col, q) => { const k = key(code, name, unit); S[k] = S[k] || { code: code || '', name, unit, recv: 0, waste: 0, trans: 0, prep: 0, rej: 0 }; S[k][col] += Number(q) || 0; };
+  r.recv.forEach(x => put(x[3], x[4], x[6], x[7] === 'مرفوض' ? 'rej' : 'recv', x[5]));
+  r.waste.forEach(x => put(x[1], x[2], x[4], 'waste', x[3]));
+  r.trans.forEach(x => put(x[1], x[2], x[4], 'trans', x[3]));
+  r.prep.forEach(x => put('', x[1], x[3], 'prep', x[2]));
+  const rd = n => Math.round(n * 1000) / 1000;
+  const sum = Object.values(S).sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(s => [s.code, s.name, s.unit, rd(s.recv), rd(s.rej), rd(s.waste), rd(s.trans), rd(s.prep)]);
+  add('الملخص', ['كود', 'الصنف', 'الوحدة', 'استلام (مقبول)', 'مرفوض', 'ويست/هالك', 'تحويل', 'تجهيز'], sum, [8, 30, 8, 14, 10, 12, 10, 10]);
+  add('الاستلام', ['التاريخ', 'المورد', 'الفاتورة', 'كود', 'الصنف', 'الكمية', 'الوحدة', 'النتيجة', 'الصلاحية', 'ملاحظة', 'الشيف', 'اتعدّل من القراءة؟'], r.recv, [11, 18, 12, 8, 26, 8, 8, 9, 11, 20, 14, 12]);
+  add('الويست', ['التاريخ', 'كود', 'الصنف', 'الكمية', 'الوحدة', 'السبب', 'الشيف', 'اتعدّل من القراءة؟'], r.waste, [11, 8, 26, 8, 8, 24, 14, 12]);
+  add('التحويلات', ['التاريخ', 'كود', 'الصنف', 'الكمية', 'الوحدة', 'من', 'إلى', 'ملاحظة', 'الشيف', 'اتعدّل من القراءة؟'], r.trans, [11, 8, 26, 8, 8, 12, 12, 20, 14, 12]);
+  add('التجهيزات', ['التاريخ', 'التجهيزة', 'الكمية', 'الوحدة', 'المكان', 'تاريخ الانتهاء', 'الشيف', 'اتعدّل من القراءة؟'], r.prep, [11, 26, 8, 8, 32, 12, 14, 12]);
+  const name = `Brown Nose ${r.branch} records ${r.from} to ${r.to}.xlsx`;
+  X.writeFile(wb, name); return name;
+}
+
 function groupBy(L, k) { const g = {}; L.forEach(x => (g[x[k]] = g[x[k]] || []).push(x)); return Object.keys(g).map(x => g[x]).sort((a, b) => a[0].at < b[0].at ? 1 : -1); }
 
 /* ===================== إشعارات الموبايل (Firebase) ===================== */
@@ -887,6 +1126,7 @@ function adminAlerts() {
   const po = new Set((d.orders || []).filter(o => o.branch === A.br && o.status === 'مستني موافقة').map(o => o.id)).size; if (po) out.push(['ord', `🥬 ${po} طلبية خضار مستنية موافقتك`]);
   const rj = (d.recv || []).filter(r => r.branch === A.br && r.date === t && (r.result === 'مرفوض' || r.brandOk === 'لا'));
   if (rj.length) out.push(['recv', `📦 استلام النهارده فيه ${rj.length} صنف مرفوض أو براند مش معتمد`]);
+  const dn = dryNearA(); if (dn.length) out.push(['dry', `🥫 ${dn.length} صنف معلبات/دراي قرب ينتهي أو انتهى`]);
   return out;
 }
 
@@ -1176,7 +1416,7 @@ const AB = () => {
 function adminView() {
   const d = A.d, reqs = d.users.filter(u => u.request || u.status === 'pending' || u.status === 'renewal');
   const ordP = (d.orders || []).some(o => o.branch === A.br && o.status === 'مستني موافقة');
-  const tabs = [['dash', 'الداشبورد', 'dash', 'c4', 0], ['map', 'التلاجات', 'fridge', 'c7', 0], ['req', 'الموافقات', 'ok', 'c2', reqs.length], ['users', 'الشيفات', 'users', 'c3', 0], ['recv', 'الاستلام', 'box', 'c1', 0], ['ord', 'الطلبيات', 'leaf', 'c2', ordP ? '⏳' : 0], ['wst', 'الويست', 'trash', 'c6', 0], ['photos', 'الصور', 'cam', 'c8', 0], ['quiz', 'التدريب', 'cap', 'c4', 0], ['rec', 'الريسبيهات', 'book', 'c5', 0], ['lay', 'التقسيمة', 'grid', 'c7', 0], ['log', 'السجل', 'clock', 'c6', 0]];
+  const tabs = [['dash', 'الداشبورد', 'dash', 'c4', 0], ['map', 'التلاجات', 'fridge', 'c7', 0], ['req', 'الموافقات', 'ok', 'c2', reqs.length], ['users', 'الشيفات', 'users', 'c3', 0], ['recv', 'الاستلام', 'box', 'c1', 0], ['ord', 'الطلبيات', 'leaf', 'c2', ordP ? '⏳' : 0], ['wst', 'الويست', 'trash', 'c6', 0], ['sht', 'التجهيزات والتحويل', 'sheet', 'c8', 0], ['dry', 'المعلبات والدراي', 'can', 'c5', dryNearA().length], ['sched', 'الجدول الأسبوعي', 'cal', 'c3', 0], ['photos', 'الصور', 'cam', 'c8', 0], ['quiz', 'التدريب', 'cap', 'c4', 0], ['rec', 'الريسبيهات', 'book', 'c5', 0], ['lay', 'التقسيمة', 'grid', 'c7', 0], ['log', 'السجل', 'clock', 'c6', 0]];
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
     <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(h12(d.nowHM))} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
@@ -1186,7 +1426,7 @@ function adminView() {
   app.querySelectorAll('.adm .app').forEach(b => b.onclick = () => { if (b.dataset.t === 'rec') return recipesList(); if (A.tab === 'lay' && b.dataset.t !== 'lay' && A.edit && !confirmLeave()) return; A.tab = b.dataset.t; adminView(); });
   $('#rf').onclick = adminLoad;
   app.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { A.tab = b.dataset.gt; adminView(); });
-  ({ recv: recvTab, wst: wasteTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
+  ({ recv: recvTab, wst: wasteTab, sht: sheetsTab, dry: dryTab, sched: schedTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
 }
 const confirmLeave = () => { if (!A.dirty) return true; toast('احفظ التقسيمة أو دوس «إلغاء التعديلات» الأول'); return false; };
 
@@ -1416,7 +1656,12 @@ async function decideView() {
   draw();
 }
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // أي تحديث جديد يوصل لكل الأجهزة (موبايل ولاب) بنفس الشكل من غير ما حد يمسح حاجة
+  const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { r.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); }); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtrl || reloaded) return; if ($('#modal') && $('#modal').classList.contains('on')) { toast('في تحديث جديد للبرنامج — اقفله وافتحه'); return; } reloaded = true; location.reload(); });
+}
 // زرار تسطيب الأبلكيشن: بيظهر دايماً لحد ما الأبلكيشن يتسطب
 let deferredInstall = null;
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
