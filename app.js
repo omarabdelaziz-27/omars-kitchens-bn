@@ -165,7 +165,8 @@ function homeApps(d) {
   const secMiss = SECTIONS.filter(x => !(d.photos || []).some(p => p.unit === x.id)).length;
   const ordPend = (d.orders || []).some(o => o.status === 'مستني موافقة');
   const qz = weekQuizDone(d) ? 0 : 1;
-  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', ordPend ? '⏳' : 0], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c5', 0]];
+  const apN = d.approver ? new Set((d.orders || []).filter(o => o.status === 'مستني موافقة').map(o => o.id)).size : 0;
+  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['wstb', 'trash', 'الويست', 'c6', 0], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c5', 0]];
   return A.map(([id, ic, t, c, b]) => `<button class="app" id="${id}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${t}</span></button>`).join('');
 }
 function homeView(note) {
@@ -177,7 +178,7 @@ function homeView(note) {
     <div class="units">${d.units.map(u => { const s = unitStats(u); return `<button class="unit" data-u="${esc(u.id)}"><b>${esc(u.name)}</b><span class="en">${esc(u.en)}</span>
       <div class="pills"><span class="pill">${s.n} صنف</span>${s.r ? `<span class="pill r">${s.r} منتهي</span>` : ''}${s.o ? `<span class="pill o">${s.o} قرب ينتهي</span>` : ''}${s.w ? `<span class="pill w">${s.w} في غير مكانه</span>` : ''}
       <span class="pill ${s.t === d.settings.checks.length ? 'k' : ''}">الحرارة ${s.t}/${d.settings.checks.length}</span></div></button>`; }).join('')}</div>`;
-  $('#recb').onclick = () => recipesList(); $('#rcvb').onclick = recvStart; $('#qzb').onclick = quizStart; $('#secb').onclick = photosDay; $('#ordb').onclick = orderStart;
+  $('#recb').onclick = () => recipesList(); $('#rcvb').onclick = recvStart; $('#qzb').onclick = quizStart; $('#secb').onclick = photosDay; $('#ordb').onclick = () => { if (S.d.approver && (S.d.orders || []).some(o => o.status === 'مستني موافقة')) { orderStart().then(() => orderView('appr')); } else orderStart(); }; $('#wstb').onclick = wasteStart; pushCard();
   bindAlerts(d);
   app.querySelectorAll('.unit').forEach(b => b.onclick = () => { S.unit = b.dataset.u; S.note = ''; unitView(); window.scrollTo(0, 0); });
   app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveForm(d.batches.find(x => x.id === b.dataset.mv)));
@@ -416,20 +417,21 @@ function orderView(tab) {
   const d = S.d, mine = groupOrders((d.orders || []));
   tab = tab || 'new';
   const secs = { VEGETABLES: '🥕 خضار', HERBS: '🌿 أعشاب', FRUIT: '🍋 فاكهة' };
-  const its = VEG(), n = Object.values(OQ.q).filter(v => num(v) > 0).length;
+  const its = VEG(), n = Object.values(OQ.q).filter(v => num(v) > 0).length, pendN = new Set((d.orders || []).filter(o => o.status === 'مستني موافقة').map(o => o.id)).size;
   modal(`<div class="hd"><h3>🥬 طلبية خضار</h3><button class="x" aria-label="إغلاق">×</button></div>
-    <div class="tabs" style="margin:0 0 10px"><button data-ot="new" class="${tab === 'new' ? 'on' : ''}">طلبية جديدة</button><button data-ot="mine" class="${tab === 'mine' ? 'on' : ''}">طلبياتي${mine.length ? ' (' + mine.length + ')' : ''}</button></div>
+    <div class="tabs" style="margin:0 0 10px"><button data-ot="new" class="${tab === 'new' ? 'on' : ''}">طلبية جديدة</button><button data-ot="mine" class="${tab === 'mine' ? 'on' : ''}">طلبياتي${mine.length ? ' (' + mine.length + ')' : ''}</button>${d.approver ? `<button data-ot="appr" class="${tab === 'appr' ? 'on' : ''}">موافقات الفرع${pendN ? ' ⏳' + pendN : ''}</button>` : ''}</div>
     ${tab === 'new' ? `<p class="hint">اكتب الكمية اللي محتاجها قدام كل صنف وسيب الباقي فاضي. الطلبية بتروح للشيف عمر يوافق عليها، وهو اللي يبعتها للمورد.</p>
     <input id="oqs" placeholder="دوّر على صنف" autocomplete="off">
     <div id="oql">${Object.keys(secs).map(sc => { const L = its.filter(i => String(i.section).toUpperCase().includes(sc.slice(0, 4))); return L.length ? `<div class="rgh">${secs[sc]}</div>` + L.map(i => `<div class="oli" data-nm="${esc(norm((i.ar || '') + ' ' + i.name).toLowerCase())}">${i.img ? `<img data-f="${esc(i.img)}" alt="">` : '<span class="noimg"></span>'}<span class="grow"><b>${esc(i.ar || i.name)}</b><small>${esc(i.name)}</small></span><input type="number" inputmode="decimal" min="0" step="0.1" data-oq="${esc(i.id)}" value="${esc(OQ.q[i.id] || '')}" placeholder="—" aria-label="الكمية"><small class="ou">${esc(i.unit || '')}</small></div>`).join('') : ''; }).join('')}</div>
     <label>ملاحظة للطلبية (اختياري)</label><input id="onote" value="${esc(OQ.note)}" maxlength="200" placeholder="مثلاً: محتاجين الطلبية بدري بكره">
     <div id="am" hidden></div>
     <button class="btn w" id="ogo" style="margin-top:12px">ابعت الطلبية للموافقة <span id="ocnt">${n ? '(' + n + ' صنف)' : ''}</span></button>`
-    : `<div class="list">${mine.map(L => { const h = L[0], st = OST[h.status] || ['w', h.status]; const sent = L.some(o => o.sentAt);
+    : tab === 'appr' ? '<div id="oap"></div>' : `<div class="list">${mine.map(L => { const h = L[0], st = OST[h.status] || ['w', h.status]; const sent = L.some(o => o.sentAt);
       return `<div class="card"><div class="top"><b>${dmy(h.date)} · ${esc(h12(h.at.slice(11)))}</b><span class="pill ${st[0]}">${esc(st[1])}</span>${sent ? '<span class="pill k">📲 اتبعتت للمورد</span>' : ''}${h.pending ? '<span class="pill w">لسه متبعتتش (أوفلاين)</span>' : ''}</div><div class="s">${esc(h.by)}</div>
         <table class="rt">${L.map(o => `<tr class="${o.status === 'اتشال' ? 'bad' : ''}"><td>${esc(o.itemName)}</td><td dir="ltr">${esc(o.qty)} ${esc(o.unit || '')}</td><td>${o.qtyOk !== '' && o.qtyOk != null && String(o.qtyOk) !== String(o.qty) ? `<small class="tro">اتعدّلت لـ ${esc(o.qtyOk)}</small>` : ''}</td></tr>`).join('')}</table></div>`; }).join('') || '<div class="empty">مفيش طلبيات في آخر أسبوع</div>'}</div>`}`);
   $('#sheet').querySelectorAll('[data-ot]').forEach(b => b.onclick = () => orderView(b.dataset.ot));
   lazyImgs($('#sheet'));
+  if (tab === 'appr') { ordersPanel($('#oap'), { orders: d.orders || [], sups: d.sups, today: d.today, brName: d.me.branchName, auth: { token: S.tok }, reload: async () => { await syncNow(); orderView('appr'); } }); return; }
   if (tab !== 'new') return;
   const cnt = () => { const k = Object.values(OQ.q).filter(v => num(v) > 0).length; $('#ocnt').textContent = k ? '(' + k + ' صنف)' : ''; };
   $('#sheet').querySelectorAll('[data-oq]').forEach(inp => inp.oninput = () => { OQ.q[inp.dataset.oq] = inp.value; inp.closest('.oli').classList.toggle('on', num(inp.value) > 0); cnt(); });
@@ -448,14 +450,12 @@ async function orderPDF(o) {
   await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
   const W = 1240, H = 1754, G = '#2E3B2A', F = getComputedStyle(document.body).fontFamily || 'Arial';
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const [logo, sig] = await Promise.all([loadImgEl('logo.png'), loadImgEl('sig.png')]);
+  const [logo, sig, mark] = await Promise.all([loadImgEl('logo.png'), loadImgEl('sig.png'), loadImgEl('mark.png')]);
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
   const T = (t, px, py, sz, col, wt, al, dir) => { x.font = `${wt || 400} ${sz}px ${F}`; x.fillStyle = col || G; x.textAlign = al || 'right'; x.direction = dir || 'rtl'; x.fillText(String(t), px, py); };
-  // علامة مائية: قبعة الشيف + الاسم
-  x.save(); x.globalAlpha = .06; x.translate(W / 2, H / 2 + 40); x.strokeStyle = G; x.lineWidth = 14; x.lineJoin = 'round';
-  x.beginPath(); x.moveTo(-150, 60); x.lineTo(-150, 150); x.lineTo(150, 150); x.lineTo(150, 60); x.bezierCurveTo(260, 40, 250, -120, 130, -100); x.bezierCurveTo(110, -220, -110, -220, -130, -100); x.bezierCurveTo(-250, -120, -260, 40, -150, 60); x.stroke();
-  x.beginPath(); x.moveTo(-150, 110); x.lineTo(150, 110); x.stroke(); x.restore();
-  x.save(); x.globalAlpha = .07; T("Omar Abd El-Aziz – Executive Chef", W / 2, H / 2 + 280, 40, G, 700, 'center', 'ltr'); x.restore();
+  // علامة مائية: لوجو براون نوز
+  if (mark) { x.save(); x.globalAlpha = .07; const mh = 620, mw = mark.width * mh / mark.height; x.drawImage(mark, (W - mw) / 2, (H - mh) / 2 + 40, mw, mh); x.restore(); }
+  if (logo) { x.save(); x.globalAlpha = .06; const lw2 = 560, lh2 = logo.height * lw2 / logo.width; x.drawImage(logo, (W - lw2) / 2, H / 2 + 400, lw2, lh2); x.restore(); }
   // الهيدر
   x.fillStyle = G; x.fillRect(0, 0, W, 210);
   if (logo) { const lh = 110, lw = logo.width * lh / logo.height; x.fillStyle = '#F6F4EE'; x.beginPath(); x.roundRect(60, 50, lw + 40, lh, 18); x.fill(); x.drawImage(logo, 80, 50, lw, lh); }
@@ -481,18 +481,20 @@ async function orderPDF(o) {
   // الاعتماد
   const ay = Math.max(y + 120, H - 330);
   T('اعتماد:', W - 70, ay, 26, G, 700); { x.font = `700 26px ${F}`; const aw = x.measureText('اعتماد:').width; T('Approved by /', W - 80 - aw, ay, 26, G, 700, 'right', 'ltr'); }
-  if (sig) { const sh = 110, sw = sig.width * sh / sig.height; x.drawImage(sig, W - 70 - sw, ay + 20, sw, sh); }
-  T('Omar Abd El-Aziz – Executive Chef', W - 70, ay + 175, 24, G, 600, 'right', 'ltr');
+  const omar = !o.who || /Omar Abd El-Aziz/.test(o.who);
+  if (omar && sig) { const sh = 110, sw = sig.width * sh / sig.height; x.drawImage(sig, W - 70 - sw, ay + 20, sw, sh); }
+  if (omar) T('Omar Abd El-Aziz – Executive Chef', W - 70, ay + 175, 24, G, 600, 'right', 'ltr');
+  else { T(o.who, W - 70, ay + 80, 32, G, 700); T('مدير المطبخ – Kitchen Manager', W - 70, ay + 130, 24, '#4a5546', 600); }
   x.fillStyle = G; x.fillRect(0, H - 50, W, 50); T("Omar's Kitchens BN · Brown Nose Coffee", W / 2, H - 17, 20, '#C9D4C3', 500, 'center', 'ltr');
   const pdf = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
   pdf.addImage(c.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 595.28, 841.89);
   return pdf.output('blob');
 }
-async function orderFile(id, sp, X) {
-  const L = (A.d.orders || []).filter(o => o.id === id && o.supplier === sp && o.status === 'اتوافق');
+async function orderFile(id, sp, X, all) {
+  const L = (all || []).filter(o => o.id === id && o.supplier === sp && o.status === 'اتوافق');
   const h = L[0]; if (!h) return toast('مفيش أصناف متوافق عليها');
   toast('بيجهّز ملف الطلبية…');
-  const blob = await orderPDF({ id: '#' + String(id).slice(-6).toUpperCase(), supplier: sp, branch: 'Brown Nose – ' + X.br.name, date: h.date.split('-').reverse().join('/'), note: h.note, lines: L.map(o => ({ itemName: o.itemName, qty: o.qtyOk !== '' && o.qtyOk != null ? o.qtyOk : o.qty, unit: o.unit })) });
+  const blob = await orderPDF({ id: '#' + String(id).slice(-6).toUpperCase(), supplier: sp, branch: 'Brown Nose – ' + X.br.name, date: h.date.split('-').reverse().join('/'), note: h.note, who: h.decidedBy, lines: L.map(o => ({ itemName: o.itemName, qty: o.qtyOk !== '' && o.qtyOk != null ? o.qtyOk : o.qty, unit: o.unit })) });
   const name = `طلبية خضار ${X.br.name} ${h.date}.pdf`, file = new File([blob], name, { type: 'application/pdf' });
   return { blob, file, name };
 }
@@ -500,28 +502,28 @@ function saveBlob(blob, name) { const u = URL.createObjectURL(blob), a = documen
 
 /* الأدمن: موافقة + واتساب للمورد */
 function waNum(ph) { ph = String(ph || '').replace(/\D/g, ''); if (/^01\d{9}$/.test(ph)) ph = '2' + ph; return ph; }
-function ordersTab() {
-  const X = AB(), G = groupOrders((A.d.orders || []).filter(o => o.branch === A.br)), sups = A.d.sups || [];
-  $('#tab').innerHTML = G.length ? G.map(L => { const h = L[0], st = OST[h.status] || ['w', h.status], pend = h.status === 'مستني موافقة', ok = h.status === 'اتوافق' || L.some(o => o.status === 'اتوافق');
+function ordersPanel(el, O) {
+  const X = { br: { name: O.brName } }, G = groupOrders(O.orders), sups = O.sups || [];
+  el.innerHTML = G.length ? G.map(L => { const h = L[0], st = OST[h.status] || ['w', h.status], pend = h.status === 'مستني موافقة', ok = h.status === 'اتوافق' || L.some(o => o.status === 'اتوافق');
     const bySup = {}; L.filter(o => o.status === 'اتوافق').forEach(o => (bySup[o.supplier || 'من غير مورد'] = bySup[o.supplier || 'من غير مورد'] || []).push(o));
     return `<div class="card rcv" data-oid="${esc(h.id)}"><div class="top"><b>طلبية ${esc(h.by)}</b><span class="pill ${st[0]}">${esc(st[1])}</span></div>
-      <div class="s">${dmy(h.date)} · ${esc(h12(h.at.slice(11)))}${h.note ? ' · ' + esc(h.note) : ''}</div>
+      <div class="s">${dmy(h.date)} · ${esc(h12(h.at.slice(11)))}${h.note ? ' · ' + esc(h.note) : ''}${h.decidedBy ? ' · القرار: ' + esc(h.decidedBy) : ''}</div>
       <table class="rt">${L.map(o => `<tr class="${o.status === 'اتشال' ? 'bad' : ''}"><td>${esc(o.itemName)}<br><small>${esc(o.supplier || '')}</small></td><td dir="ltr">${pend ? `<input type="number" inputmode="decimal" min="0" step="0.1" class="oqa" data-it="${esc(o.item)}" value="${esc(o.qty)}" aria-label="الكمية">` : esc(o.qtyOk !== '' ? o.qtyOk : o.qty)} ${esc(o.unit || '')}</td><td>${!pend && o.qtyOk !== '' && String(o.qtyOk) !== String(o.qty) ? `<small class="tro">الشيف طلب ${esc(o.qty)}</small>` : ''}</td></tr>`).join('')}</table>
       ${pend ? `<p class="hint" style="margin:6px 0">عدّل أي كمية لو محتاج (اكتب 0 عشان تشيل الصنف)، وبعدين وافق.</p><div class="row"><button class="btn" data-ok="1">✔ وافق</button><button class="btn r" data-ok="0">✖ ارفض</button></div>` : ''}
       ${ok ? Object.keys(bySup).map(sp => { const sent = bySup[sp].some(o => o.sentAt); const ph = (sups.find(x => x.supplier === sp) || {}).phone || '';
         return `<div class="row" style="margin-top:8px;gap:8px"><button class="btn" data-pdf="${esc(sp)}">📄 ملف PDF</button>${navigator.canShare ? `<button class="btn" data-shr="${esc(sp)}">📤 شارك الملف</button>` : ''}</div><button class="btn w ${sent ? 'o' : ''}" data-wa="${esc(sp)}" data-ph="${esc(ph)}" style="margin-top:8px">📲 ابعت لـ ${esc(sp)} على واتساب ${sent ? '(اتبعتت ✓ — ابعت تاني)' : ''}</button>`; }).join('') : ''}</div>`; }).join('') : '<div class="list"><div class="empty">مفيش طلبيات خضار في آخر 14 يوم</div></div>';
-  $('#tab').querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
+  el.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
     const c = b.closest('[data-oid]'), id = c.dataset.oid, ok = b.dataset.ok === '1';
     const lines = [...c.querySelectorAll('.oqa')].map(i => ({ item: i.dataset.it, qty: i.value === '' ? 0 : num(i.value) }));
     if (ok && !lines.some(l => l.qty > 0)) return toast('كل الكميات صفر — ارفض الطلبية بدل كده');
-    b.disabled = true; try { await call('orderDecide', { atoken: A.tok, id, ok, lines }); toast(ok ? 'اتوافق عليها ✔ — ابعتها للمورد' : 'اترفضت'); await adminLoad(); } catch (m) { b.disabled = false; toast(String(m)); }
+    b.disabled = true; try { await call('orderDecide', Object.assign({ id, ok, lines }, O.auth)); toast(ok ? 'اتوافق عليها ✔ — ابعتها للمورد' : 'اترفضت'); await O.reload(); } catch (m) { b.disabled = false; toast(String(m)); }
   });
-  $('#tab').querySelectorAll('[data-pdf]').forEach(b => b.onclick = async () => { const id = b.closest('[data-oid]').dataset.oid; b.disabled = true; try { const r = await orderFile(id, b.dataset.pdf, X); if (r) { saveBlob(r.blob, r.name); toast('الملف نزل ✔ — ابعته للمورد على واتساب'); } } catch (m) { toast(String(m)); } b.disabled = false; });
-  $('#tab').querySelectorAll('[data-shr]').forEach(b => b.onclick = async () => { const id = b.closest('[data-oid]').dataset.oid, sp = b.dataset.shr; b.disabled = true; try { const r = await orderFile(id, sp, X); if (!r) return; if (navigator.canShare({ files: [r.file] })) { await navigator.share({ files: [r.file], title: r.name, text: 'طلبية Brown Nose – ' + X.br.name }); try { await call('orderSent', { atoken: A.tok, id, supplier: sp }); } catch (e) {} } else { saveBlob(r.blob, r.name); } } catch (m) { if (String(m).indexOf('AbortError') < 0) toast(String(m)); } b.disabled = false; });
-  $('#tab').querySelectorAll('[data-wa]').forEach(b => b.onclick = () => {
+  el.querySelectorAll('[data-pdf]').forEach(b => b.onclick = async () => { const id = b.closest('[data-oid]').dataset.oid; b.disabled = true; try { const r = await orderFile(id, b.dataset.pdf, X, O.orders); if (r) { saveBlob(r.blob, r.name); toast('الملف نزل ✔ — ابعته للمورد على واتساب'); } } catch (m) { toast(String(m)); } b.disabled = false; });
+  el.querySelectorAll('[data-shr]').forEach(b => b.onclick = async () => { const id = b.closest('[data-oid]').dataset.oid, sp = b.dataset.shr; b.disabled = true; try { const r = await orderFile(id, sp, X, O.orders); if (!r) return; if (navigator.canShare({ files: [r.file] })) { await navigator.share({ files: [r.file], title: r.name, text: 'طلبية Brown Nose – ' + X.br.name }); try { await call('orderSent', Object.assign({ id, supplier: sp }, O.auth)); } catch (e) {} } else { saveBlob(r.blob, r.name); } } catch (m) { if (String(m).indexOf('AbortError') < 0) toast(String(m)); } b.disabled = false; });
+  el.querySelectorAll('[data-wa]').forEach(b => b.onclick = () => {
     const c = b.closest('[data-oid]'), id = c.dataset.oid, sp = b.dataset.wa;
-    const L = (A.d.orders || []).filter(o => o.id === id && o.supplier === sp && o.status === 'اتوافق');
-    const msg = `طلبية Brown Nose – ${X.br.name}\nالتاريخ: ${dmy(A.d.today)}\n\n` + L.map((o, i) => `${i + 1}- ${o.itemName}: ${o.qtyOk || o.qty} ${o.unit || ''}`).join('\n') + `\n\nChef Omar Abd El-Aziz – Executive Chef`;
+    const L = O.orders.filter(o => o.id === id && o.supplier === sp && o.status === 'اتوافق');
+    const msg = `طلبية Brown Nose – ${X.br.name}\nالتاريخ: ${dmy(O.today)}\n\n` + L.map((o, i) => `${i + 1}- ${o.itemName}: ${o.qtyOk || o.qty} ${o.unit || ''}`).join('\n') + `\n\n${approverLine(L[0] && L[0].decidedBy)}`;
     modal(`<div class="hd"><h3>📲 واتساب ${esc(sp)}</h3><button class="x" aria-label="إغلاق">×</button></div>
       <label>رقم الواتساب بتاع المورد</label><input id="wph" inputmode="tel" dir="ltr" value="${esc(b.dataset.ph)}" placeholder="01xxxxxxxxx">
       <p class="hint">الرقم بيتحفظ للمرات الجاية. لو سبته فاضي، واتساب هيفتح وتختار الشات بنفسك.</p>
@@ -531,10 +533,113 @@ function ordersTab() {
       const ph = waNum($('#wph').value), text = $('#wmsg').value;
       if (ph && !/^\d{10,15}$/.test(ph)) return errBox('am', 'الرقم مش صح');
       window.open('https://wa.me/' + (ph || '') + '?text=' + encodeURIComponent(text), '_blank');
-      try { if (ph !== waNum(b.dataset.ph)) await call('supPhone', { atoken: A.tok, supplier: sp, phone: ph }); await call('orderSent', { atoken: A.tok, id, supplier: sp }); } catch (m) {}
-      closeM(); adminLoad();
+      try { if (ph !== waNum(b.dataset.ph)) await call('supPhone', Object.assign({ supplier: sp, phone: ph }, O.auth)); await call('orderSent', Object.assign({ id, supplier: sp }, O.auth)); } catch (m) {}
+      closeM(); O.reload();
     };
   });
+}
+
+const approverLine = who => !who || /Omar Abd El-Aziz/.test(who) ? 'Chef Omar Abd El-Aziz – Executive Chef' : who + ' – Kitchen Manager';
+function wasteTab() {
+  const G = groupBy((A.d.waste || []).filter(w => w.branch === A.br), 'sheet');
+  const agg = {}; (A.d.waste || []).filter(w => w.branch === A.br && Number(w.qty) > 0).forEach(w => { const k = w.itemName + '|' + w.unit; agg[k] = (agg[k] || 0) + Number(w.qty); });
+  const top = Object.keys(agg).sort((a, b) => agg[b] - agg[a]).slice(0, 10);
+  $('#tab').innerHTML = (top.length ? `<h2>أكتر ويست في آخر 30 يوم</h2><div class="list">${top.map(k => { const [n, u] = k.split('|'); return `<div class="li"><b class="grow">${esc(n)}</b><span class="pill o" dir="ltr">${Math.round(agg[k] * 100) / 100} ${esc(u)}</span></div>`; }).join('')}</div>` : '') +
+    `<h2>شيتات الويست</h2>` + (G.length ? G.map(L => { const h = L[0], ed = L.filter(w => w.edited === 'نعم').length;
+    return `<div class="card rcv"><div class="top"><b>ويست ${dmy(h.date)}</b>${ed ? `<span class="pill w">🤖 ${ed} تعديل على القراءة</span>` : ''}</div><div class="s">${esc(h.by)} · اتسجل ${dmy(String(h.at).slice(0, 10))} ${esc(h12(String(h.at).slice(11)))}</div>
+      <table class="rt">${L.map(w => `<tr class="${Number(w.qty) ? '' : 'bad'}"><td>${esc(w.itemName)}<br><small>${esc(w.reason || '')}</small></td><td dir="ltr">${esc(w.qty)} ${esc(w.unit || '')}</td><td>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 الشيت: ${esc(w.ocr)}</small>` : w.edited === 'اتضاف بإيد الشيف' ? '<small class="tro">اتضاف بإيد الشيف</small>' : ''}</td></tr>`).join('')}</table>
+      ${h.photo ? `<button class="mini" data-img="${esc(h.photo)}">🧾 صورة الشيت</button>` : ''}</div>`; }).join('') : '<div class="list"><div class="empty">مفيش ويست في آخر 30 يوم</div></div>');
+  $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'شيت الويست'));
+}
+function ordersTab() { ordersPanel($('#tab'), { orders: (A.d.orders || []).filter(o => o.branch === A.br), sups: A.d.sups, today: A.d.today, brName: AB().br.name, auth: { atoken: A.tok }, reload: adminLoad }); }
+
+/* ===================== الويست: صوّر الشيت ← اتقرا ← راجع ← اتسجل ===================== */
+let WS = null;
+const WUNITS = ['جرام', 'كجم', 'عدد', 'أوردر', 'لتر', 'مل', 'باكو'];
+function wasteStart() { WS = WS || { b64: '', lines: [], removed: [], date: S.d.today, read: false }; wasteView(); }
+function wasteView(tab) {
+  const d = S.d; tab = tab || 'new';
+  const hist = groupBy(d.waste || [], 'sheet');
+  modal(`<div class="hd"><h3>🗑 الويست</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <div class="tabs" style="margin:0 0 10px"><button data-wt="new" class="${tab === 'new' ? 'on' : ''}">شيت جديد</button><button data-wt="hist" class="${tab === 'hist' ? 'on' : ''}">اللي اتسجل${hist.length ? ' (' + hist.length + ')' : ''}</button></div>
+    ${tab === 'new' ? `<p class="hint">صوّر شيت الويست الورق كله واضح، والسيستم هيقرا الأصناف والكميات والسبب. راجع كل سطر وعدّل اللي غلط قبل ما تحفظ.</p>
+    <div class="row"><button class="btn o" id="wcam">📷 ${WS.b64 ? 'صوّر تاني' : 'صوّر شيت الويست'}</button>${WS.b64 ? '<span class="pill k">✓ الصورة جاهزة</span>' : ''}</div>${camInput('wcin')}
+    ${WS.b64 ? `<button class="btn w" id="wrd" style="margin-top:10px;background:#fdf2e6;color:#a85d16">🤖 ${WS.read ? 'اقرا الشيت تاني' : 'اقرا الشيت واملا الأصناف'}</button>` : ''}
+    <label>تاريخ الويست</label><input type="date" id="wdt" value="${esc(WS.date)}">
+    <h4 class="rh">الأصناف (${WS.lines.length})</h4>
+    <div class="list">${WS.lines.map((l, i) => { const miss = !(num(l.qty) > 0) || !l.name; const ed = l.ocrText != null && (String(num(l.qty)) !== String(l.ocrQty) || l.name !== l.ocrText);
+      return `<button class="li wl" data-wl="${i}"><span class="grow" style="text-align:start"><b>${esc(l.name || '—')}</b><small>${esc(l.reason || 'من غير سبب')}</small>${l.ocrText != null ? `<small class="tro">🤖 الشيت: ${esc(l.ocrText)} = ${esc(l.ocrQty === '' ? '?' : l.ocrQty)} ${esc(l.ocrUnit || '')}</small>` : ''}</span><span dir="ltr"><b>${esc(l.qty === '' ? '?' : l.qty)}</b> ${esc(l.unit || '')}</span>${ed ? '<span class="pill w">اتعدّل</span>' : ''}${l.sure === false ? '<span class="pill o">راجعه</span>' : ''}${miss ? '<span class="pill r">ناقص</span>' : ''}</button>`; }).join('') || '<div class="empty">لسه مفيش أصناف — صوّر الشيت واقراه، أو ضيف بإيدك</div>'}</div>
+    <button class="btn o w" id="wadd" style="margin-top:8px">+ ضيف صنف بإيدك</button>
+    <div id="am" hidden></div>
+    <button class="btn w" id="wgo" style="margin-top:12px">حفظ الويست (${WS.lines.length} صنف)</button>`
+    : `<div class="list">${hist.map(L => `<div class="card"><div class="top"><b>${dmy(L[0].date)}</b><span class="s">${esc(L[0].by)} · ${esc(h12(String(L[0].at).slice(11)))}</span></div><table class="rt">${L.map(w => `<tr class="${Number(w.qty) ? '' : 'bad'}"><td>${esc(w.itemName)}<br><small>${esc(w.reason || '')}</small></td><td dir="ltr">${esc(w.qty)} ${esc(w.unit || '')}</td><td>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 ${esc(w.ocr)}</small>` : ''}</td></tr>`).join('')}</table></div>`).join('') || '<div class="empty">مفيش ويست في آخر أسبوع</div>'}</div>`}`);
+  $('#sheet').querySelectorAll('[data-wt]').forEach(b => b.onclick = () => wasteView(b.dataset.wt));
+  if (tab !== 'new') return;
+  $('#wdt').onchange = e => WS.date = e.target.value;
+  $('#wcam').onclick = () => $('#wcin').click();
+  $('#wcin').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { WS.b64 = await shrinkImg(f, 1800, 0.8); WS.read = false; wasteView(); } catch (m) { errBox('am', m); } };
+  if ($('#wrd')) $('#wrd').onclick = async () => {
+    if (!navigator.onLine) return toast('قراءة الشيت محتاجة نت');
+    const b = $('#wrd'); b.disabled = true; b.textContent = '⏳ بيقرا الشيت…';
+    try { const r = await call('readWaste', { token: S.tok, b64: WS.b64 });
+      WS.removed = WS.removed.concat(WS.lines.filter(l => l.ocrText != null).map(l => ({ ocrText: l.ocrText, ocrQty: l.ocrQty })).slice(0, 0));
+      WS.lines = r.lines.map(l => ({ name: l.text, qty: l.qty, unit: l.unit, reason: l.reason, item: l.item, sure: l.sure, ocrText: l.text, ocrQty: l.qty, ocrUnit: l.unit, ocrItem: l.item }));
+      if (r.date) WS.date = r.date; WS.read = true; wasteView(); toast(`اتقرا ${WS.lines.length} صنف — راجعهم`);
+    } catch (m) { b.disabled = false; b.textContent = '🤖 اقرا الشيت واملا الأصناف'; errBox('am', m); }
+  };
+  $('#sheet').querySelectorAll('[data-wl]').forEach(b => b.onclick = () => wasteLine(+b.dataset.wl));
+  $('#wadd').onclick = () => { WS.lines.push({ name: '', qty: '', unit: 'جرام', reason: '' }); wasteLine(WS.lines.length - 1); };
+  $('#wgo').onclick = async () => {
+    if (!WS.lines.length) return errBox('am', 'مفيش أصناف');
+    const bad = WS.lines.findIndex(l => !l.name || !(num(l.qty) > 0)); if (bad >= 0) return errBox('am', 'كمّل الكمية والاسم في: ' + (WS.lines[bad].name || 'سطر ' + (bad + 1)));
+    if (!navigator.onLine) return errBox('am', 'حفظ الويست محتاج نت (عشان صورة الشيت)');
+    const b = $('#wgo'); b.disabled = true; b.textContent = '⏳ بيحفظ…';
+    try { await call('waste', { token: S.tok, id: 'W' + rid(), date: WS.date, b64: WS.b64, at: nowStr(), lines: WS.lines.map(l => ({ name: l.name, qty: num(l.qty), unit: l.unit, reason: l.reason, item: l.item || '', ocrText: l.ocrText, ocrQty: l.ocrQty, ocrUnit: l.ocrUnit, ocrItem: l.ocrItem })), removed: WS.removed });
+      WS = null; toast('الويست اتسجل ✔'); await syncNow(); wasteView('hist');
+    } catch (m) { b.disabled = false; b.textContent = 'حفظ الويست'; errBox('am', m); }
+  };
+}
+function wasteLine(i) {
+  const l = WS.lines[i];
+  modal(`<div class="hd"><h3>صنف ويست</h3><button class="x" aria-label="إغلاق">×</button></div>
+    ${l.ocrText != null ? `<div class="warn" style="background:#fdf2e6;color:#a85d16">🤖 في الشيت: <b>${esc(l.ocrText)}</b> = ${esc(l.ocrQty === '' ? '?' : l.ocrQty)} ${esc(l.ocrUnit || '')}<br><small>لو عدّلت، الشيف التنفيذي هيشوف القراءة الأصلية وتعديلك.</small></div>` : ''}
+    <label>الصنف</label><input id="wn" value="${esc(l.name)}" maxlength="80">
+    <div class="row"><div class="grow"><label>الكمية</label><input id="wq" type="number" inputmode="decimal" min="0" step="any" value="${esc(l.qty)}"></div>
+    <div class="grow"><label>الوحدة</label><select id="wu">${[...new Set(WUNITS.concat(l.unit ? [l.unit] : []))].map(u => `<option ${u === l.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></div></div>
+    <label>السبب</label><input id="wr" value="${esc(l.reason || '')}" maxlength="120" placeholder="مثلاً: انتهت صلاحيته، اتحرق، رجع من الزبون">
+    <div id="am" hidden></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="wok">تمام</button><button class="btn r" id="wdel">شيل</button></div>`);
+  const back = () => wasteView();
+  $('#sheet').querySelector('.x').onclick = () => { if (!WS.lines[i].name && !WS.lines[i].ocrText) WS.lines.splice(i, 1); back(); };
+  $('#wok').onclick = () => { const n = $('#wn').value.trim(), q = $('#wq').value; if (!n || !(num(q) > 0)) return errBox('am', 'اكتب الصنف والكمية'); Object.assign(l, { name: n, qty: num(q), unit: $('#wu').value, reason: $('#wr').value.trim(), sure: true }); back(); };
+  $('#wdel').onclick = () => { if (l.ocrText != null) WS.removed.push({ ocrText: l.ocrText, ocrQty: l.ocrQty }); WS.lines.splice(i, 1); back(); };
+}
+function groupBy(L, k) { const g = {}; L.forEach(x => (g[x[k]] = g[x[k]] || []).push(x)); return Object.keys(g).map(x => g[x]).sort((a, b) => a[0].at < b[0].at ? 1 : -1); }
+
+/* ===================== إشعارات الموبايل (Firebase) ===================== */
+function pushState() { if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return 'no'; return Notification.permission; }
+function pushCard() {
+  const d = S.d, ps = pushState(); if (!d.push || BOOT.mode !== 'app') return;
+  const done = store.get('bn_push_ok') === S.user && ps === 'granted';
+  if (done) { if (!S.pushChecked) { S.pushChecked = 1; pushEnable(true).catch(() => {}); } return; }
+  const box = document.createElement('div'); box.className = 'warn pushc';
+  box.innerHTML = ps === 'no' ? (/iPhone|iPad/.test(navigator.userAgent) ? '🔔 عشان توصلك الإشعارات على الآيفون: ضيف البرنامج للشاشة الرئيسية الأول (زرار المشاركة ⬆️ ← Add to Home Screen) وافتحه من الأيقونة.' : '🔔 الموبايل ده مش بيدعم الإشعارات من المتصفح ده — جرّب Chrome.')
+    : ps === 'denied' ? '🔕 الإشعارات مقفولة للبرنامج ده — افتحها من إعدادات الموبايل (الإشعارات ← Omar\'s Kitchens).'
+    : '🔔 <b>فعّل الإشعارات</b> عشان يوصلك تنبيه على الموبايل لما يبقى في حرارة أو صور أو اختبار ناقص.<button class="btn" id="pon" style="margin-top:8px;width:100%">فعّل الإشعارات</button>';
+  const sb = app.querySelector('.springboard'); if (sb) sb.after(box);
+  const b = box.querySelector('#pon'); if (b) b.onclick = async () => { b.disabled = true; try { await pushEnable(); toast('الإشعارات اتفعلت ✔'); box.remove(); } catch (m) { b.disabled = false; toast(String(m)); } };
+}
+async function pushEnable(silent) {
+  const c = S.d.push; if (!c) throw 'الإشعارات مش متفعلة لسه';
+  if (!silent) { const p = await Notification.requestPermission(); if (p !== 'granted') throw 'لازم توافق على الإشعارات'; }
+  await loadJs('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+  await loadJs('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+  const fb = window.firebase; if (!fb.apps.length) fb.initializeApp(c.cfg);
+  const reg = await navigator.serviceWorker.ready;
+  const tok = await fb.messaging().getToken({ vapidKey: c.vapid, serviceWorkerRegistration: reg });
+  if (!tok) throw 'مقدرتش أسجّل الجهاز';
+  if (store.get('bn_push_tok') !== tok || store.get('bn_push_ok') !== S.user) { await call('pushReg', { token: S.tok, fcm: tok, ua: navigator.userAgent.slice(0, 120) }); store.set('bn_push_tok', tok); store.set('bn_push_ok', S.user); }
+  fb.messaging().onMessage(m => { const x = m.data || {}; toast((x.title || '') + ' — ' + (x.body || '')); beep(); });
 }
 
 /* ===================== الاستلام ===================== */
@@ -1040,7 +1145,7 @@ const AB = () => {
 
 function adminView() {
   const d = A.d, reqs = d.users.filter(u => u.request || u.status === 'pending' || u.status === 'renewal');
-  const tabs = [['dash', 'الداشبورد'], ['map', 'التلاجات'], ['req', 'الموافقات' + (reqs.length ? ' (' + reqs.length + ')' : '')], ['users', 'الشيفات'], ['recv', 'الاستلام'], ['ord', 'الطلبيات' + ((d.orders || []).some(o => o.branch === A.br && o.status === 'مستني موافقة') ? ' ⏳' : '')], ['photos', 'الصور'], ['quiz', 'التدريب'], ['lay', 'التقسيمة'], ['log', 'السجل']];
+  const tabs = [['dash', 'الداشبورد'], ['map', 'التلاجات'], ['req', 'الموافقات' + (reqs.length ? ' (' + reqs.length + ')' : '')], ['users', 'الشيفات'], ['recv', 'الاستلام'], ['wst', 'الويست'], ['ord', 'الطلبيات' + ((d.orders || []).some(o => o.branch === A.br && o.status === 'مستني موافقة') ? ' ⏳' : '')], ['photos', 'الصور'], ['quiz', 'التدريب'], ['lay', 'التقسيمة'], ['log', 'السجل']];
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
     <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(h12(d.nowHM))} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
@@ -1052,7 +1157,7 @@ function adminView() {
   $('#rf').onclick = adminLoad;
   $('#recb').onclick = () => recipesList();
   app.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { A.tab = b.dataset.gt; adminView(); });
-  ({ recv: recvTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
+  ({ recv: recvTab, wst: wasteTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
 }
 const confirmLeave = () => { if (!A.dirty) return true; toast('احفظ التقسيمة أو دوس «إلغاء التعديلات» الأول'); return false; };
 
