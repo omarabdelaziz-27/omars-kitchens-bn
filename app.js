@@ -475,7 +475,7 @@ function loadJs(src) { return new Promise((ok, no) => { if ([...document.scripts
 function loadImgEl(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
 async function orderPDF(o) {
   await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-  const W = 1240, H = 1754, G = '#2E3B2A', F = getComputedStyle(document.body).fontFamily || 'Arial';
+  const W = 1240, need = 430 + 64 + o.lines.reduce((s, l) => s + 62 + (l.comment ? 34 : 0), 0) + 120 + (o.note ? 50 : 0) + 380, H = Math.max(1754, need), G = '#2E3B2A', F = getComputedStyle(document.body).fontFamily || 'Arial';
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   const [logo, sig, mark] = await Promise.all([loadImgEl('logo.png'), loadImgEl('sig.png'), loadImgEl('mark.png')]);
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
@@ -514,8 +514,8 @@ async function orderPDF(o) {
   if (omar) T('Omar Abd El-Aziz – Executive Chef', W - 70, ay + 175, 24, G, 600, 'right', 'ltr');
   else { T(o.who, W - 70, ay + 80, 32, G, 700); T('مدير المطبخ – Kitchen Manager', W - 70, ay + 130, 24, '#4a5546', 600); }
   x.fillStyle = G; x.fillRect(0, H - 50, W, 50); T("Omar's Kitchens BN · Brown Nose Coffee", W / 2, H - 17, 20, '#C9D4C3', 500, 'center', 'ltr');
-  const pdf = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
-  pdf.addImage(c.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 595.28, 841.89);
+  const ph = 595.28 * H / W, pdf = new window.jspdf.jsPDF({ unit: 'pt', format: [595.28, ph] });
+  pdf.addImage(c.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 595.28, ph);
   return pdf.output('blob');
 }
 async function orderFile(id, sp, X, all) {
@@ -530,7 +530,14 @@ function saveBlob(blob, name) { const u = URL.createObjectURL(blob), a = documen
 
 /* الأدمن: موافقة + واتساب للمورد */
 function waNum(ph) { ph = String(ph || '').replace(/\D/g, ''); if (/^01\d{9}$/.test(ph)) ph = '2' + ph; return ph; }
+/* الأصناف اللي ملهاش مورد متسجّل تروح مع المورد الأساسي بتاع الطلبية (عشان ماتقعش من الواتساب والـ PDF) */
+function fillSup(orders) {
+  const main = {}; orders.forEach(o => { if (o.supplier) { const m = main[o.id] = main[o.id] || {}; m[o.supplier] = (m[o.supplier] || 0) + 1; } });
+  orders.forEach(o => { if (!o.supplier) { const m = main[o.id] || {}; o.supplier = Object.keys(m).sort((a, b) => m[b] - m[a])[0] || 'المورد'; } });
+  return orders;
+}
 function ordersPanel(el, O) {
+  fillSup(O.orders || []);
   const X = { br: { name: O.brName } }, G = groupOrders(O.orders), sups = O.sups || [];
   el.innerHTML = G.length ? G.map(L => { const h = L[0], st = OST[h.status] || ['w', h.status], pend = h.status === 'مستني موافقة', ok = h.status === 'اتوافق' || L.some(o => o.status === 'اتوافق');
     const bySup = {}; L.filter(o => o.status === 'اتوافق').forEach(o => (bySup[o.supplier || 'من غير مورد'] = bySup[o.supplier || 'من غير مورد'] || []).push(o));
@@ -560,7 +567,7 @@ function ordersPanel(el, O) {
   el.querySelectorAll('[data-wa]').forEach(b => b.onclick = () => {
     const c = b.closest('[data-oid]'), id = c.dataset.oid, sp = b.dataset.wa;
     const L = O.orders.filter(o => o.id === id && o.supplier === sp && o.status === 'اتوافق');
-    const msg = `طلبية Brown Nose – ${X.br.name}\nالتاريخ: ${dmy(O.today)}\n\n` + L.map((o, i) => `${i + 1}- ${o.itemName}: ${o.qtyOk || o.qty} ${o.unit || ''}`).join('\n') + `\n\n${approverLine(L[0] && L[0].decidedBy)}`;
+    const msg = `طلبية Brown Nose – ${X.br.name}\nالتاريخ: ${dmy(O.today)}\n\n` + L.map((o, i) => `${i + 1}- ${o.itemName}: ${o.qtyOk || o.qty} ${o.unit || ''}${o.comment ? ' (' + o.comment + ')' : ''}`).join('\n') + `\n\n${approverLine(L[0] && L[0].decidedBy)}`;
     modal(`<div class="hd"><h3>📲 واتساب ${esc(sp)}</h3><button class="x" aria-label="إغلاق">×</button></div>
       <label>رقم الواتساب بتاع المورد</label><input id="wph" inputmode="tel" dir="ltr" value="${esc(b.dataset.ph)}" placeholder="01xxxxxxxxx">
       <p class="hint">الرقم بيتحفظ للمرات الجاية. لو سبته فاضي، واتساب هيفتح وتختار الشات بنفسك.</p>
