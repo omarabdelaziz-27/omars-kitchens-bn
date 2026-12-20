@@ -157,7 +157,13 @@ const IC = {
   cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/>',
   leaf: '<path d="M5 19c0-8 5-14 15-15 0 10-6 15-14 15z"/><path d="M5 19c3-5 6-8 10-10"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>'
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+  dash: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  fridge: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M6 9h12M9 5.5v1.5M9 12v3"/>',
+  ok: '<circle cx="12" cy="12" r="9"/><path d="M8.5 12l2.4 2.4 4.6-4.8"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 010 6.4M18 14.8c2 .7 3.3 2.5 3.6 5.2"/>',
+  grid: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'
 };
 const weekQuizDone = d => (d.quizWeek || []).length > 0;
 const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
@@ -1169,17 +1175,16 @@ const AB = () => {
 
 function adminView() {
   const d = A.d, reqs = d.users.filter(u => u.request || u.status === 'pending' || u.status === 'renewal');
-  const tabs = [['dash', 'الداشبورد'], ['map', 'التلاجات'], ['req', 'الموافقات' + (reqs.length ? ' (' + reqs.length + ')' : '')], ['users', 'الشيفات'], ['recv', 'الاستلام'], ['wst', 'الويست'], ['ord', 'الطلبيات' + ((d.orders || []).some(o => o.branch === A.br && o.status === 'مستني موافقة') ? ' ⏳' : '')], ['photos', 'الصور'], ['quiz', 'التدريب'], ['lay', 'التقسيمة'], ['log', 'السجل']];
+  const ordP = (d.orders || []).some(o => o.branch === A.br && o.status === 'مستني موافقة');
+  const tabs = [['dash', 'الداشبورد', 'dash', 'c4', 0], ['map', 'التلاجات', 'fridge', 'c7', 0], ['req', 'الموافقات', 'ok', 'c2', reqs.length], ['users', 'الشيفات', 'users', 'c3', 0], ['recv', 'الاستلام', 'box', 'c1', 0], ['ord', 'الطلبيات', 'leaf', 'c2', ordP ? '⏳' : 0], ['wst', 'الويست', 'trash', 'c6', 0], ['photos', 'الصور', 'cam', 'c8', 0], ['quiz', 'التدريب', 'cap', 'c4', 0], ['rec', 'الريسبيهات', 'book', 'c5', 0], ['lay', 'التقسيمة', 'grid', 'c7', 0], ['log', 'السجل', 'clock', 'c6', 0]];
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
     <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(h12(d.nowHM))} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
-    <button class="btn w rc" id="recb" style="margin-bottom:12px">📖 الريسبيهات</button>
     ${adminAlerts().map(a => `<button class="alert" data-gt="${a[0]}">${esc(a[1])}</button>`).join('')}
-    <div class="tabs">${tabs.map(t => `<button data-t="${t[0]}" class="${A.tab === t[0] ? 'on' : ''}">${esc(t[1])}</button>`).join('')}</div><div id="tab"></div>`;
+    <div class="springboard adm">${tabs.map(([k, t, ic, c, b]) => `<button class="app ${A.tab === k ? 'on' : ''}" data-t="${k}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${esc(t)}</span></button>`).join('')}</div><div id="tab"></div>`;
   app.querySelectorAll('.brs button').forEach(b => b.onclick = () => { if (A.edit && !confirmLeave()) return; A.br = b.dataset.b; store.set('bn_abr', A.br); A.edit = null; A.fc = ''; adminView(); });
-  app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (A.tab === 'lay' && b.dataset.t !== 'lay' && A.edit && !confirmLeave()) return; A.tab = b.dataset.t; adminView(); });
+  app.querySelectorAll('.adm .app').forEach(b => b.onclick = () => { if (b.dataset.t === 'rec') return recipesList(); if (A.tab === 'lay' && b.dataset.t !== 'lay' && A.edit && !confirmLeave()) return; A.tab = b.dataset.t; adminView(); });
   $('#rf').onclick = adminLoad;
-  $('#recb').onclick = () => recipesList();
   app.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { A.tab = b.dataset.gt; adminView(); });
   ({ recv: recvTab, wst: wasteTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
 }
