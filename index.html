@@ -183,6 +183,36 @@ body.glassbg #app .tabs button.on{background:rgba(255,255,255,.85);border-radius
 body.glassbg #app input,body.glassbg #app select{background:rgba(255,255,255,.62);border-color:rgba(255,255,255,.95);border-radius:16px}
 body.glassbg #app #go{background:rgba(46,59,42,.88);border-radius:18px;box-shadow:0 8px 20px rgba(46,59,42,.3),inset 0 1px 0 rgba(255,255,255,.25)}
 body.glassbg #toadmin{color:var(--g)}
+
+/* ===== البرنامج كله: زجاج مائي (iOS 26) ===== */
+:root{--card:rgba(255,255,255,.52);--glass:rgba(255,255,255,.46);--gb:1.2px solid rgba(255,255,255,.78);--gsh:0 10px 30px rgba(30,40,25,.10),inset 0 1px 0 rgba(255,255,255,.9)}
+html{background:#dfe6d8}
+body{background:radial-gradient(circle at 88% 6%,#8fbf78 0,transparent 40%),radial-gradient(circle at 8% 95%,#F2A85C 0,transparent 45%),radial-gradient(circle at 25% 45%,#9cc4ea 0,transparent 35%),#dfe6d8;background-attachment:fixed}
+header{background:rgba(46,59,42,.82);-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);border-bottom:1px solid rgba(255,255,255,.18);position:sticky;top:0;z-index:15}
+.card,.unit,.kpi,.list,.springboard,.tabs,.alert,.warn,.oli,.rcv,.pk,#toadmin{-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%)}
+.card,.unit,.kpi,.list{background:var(--glass);border:var(--gb);box-shadow:var(--gsh)}
+.springboard{border:var(--gb);box-shadow:var(--gsh)}
+.tabs{background:rgba(255,255,255,.36);border:var(--gb);border-radius:20px}
+.tabs button.on{background:rgba(255,255,255,.88)}
+.batch{background:rgba(255,255,255,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8)}
+.oli{background:rgba(255,255,255,.5);border:var(--gb)}
+.oli.on{background:rgba(231,243,232,.75)}
+.li{border-bottom-color:rgba(255,255,255,.6)}
+input,select,textarea{background:rgba(255,255,255,.62);border-color:rgba(255,255,255,.95)}
+input:focus,select:focus,textarea:focus{background:rgba(255,255,255,.85)}
+.btn{background:rgba(46,59,42,.88);box-shadow:0 8px 20px rgba(46,59,42,.28),inset 0 1px 0 rgba(255,255,255,.22)}
+.btn.o{background:rgba(255,255,255,.55);border:var(--gb);color:var(--g);box-shadow:var(--gsh)}
+.btn.r{background:rgba(200,55,45,.88)}
+.kpi.r{background:rgba(222,70,55,.82)}.kpi.o{background:rgba(232,146,58,.85)}.kpi.w{background:rgba(110,90,200,.8)}
+.modal{background:rgba(16,22,14,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sheet{background:rgba(250,251,248,.72)!important;-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:var(--gb);box-shadow:0 -10px 40px rgba(0,0,0,.15),inset 0 1px 0 rgba(255,255,255,.9)}
+.pick{background:rgba(16,22,14,.25)}.pk{background:rgba(250,251,248,.78)}
+#splash{background:radial-gradient(circle at 88% 8%,#8fbf78 0,transparent 42%),radial-gradient(circle at 10% 92%,#F2A85C 0,transparent 45%),radial-gradient(circle at 28% 45%,#9cc4ea 0,transparent 35%),#dfe6d8;color:var(--g)}
+#splash h1{color:var(--g)!important}
+#splash #cb{color:var(--g)!important}
+#splash #mute{background:rgba(255,255,255,.5)!important;border:var(--gb)!important;color:var(--g)!important}
+#splash p,#splash small,#splash .sub{color:#4a5546!important}
+#splash .sl{background:rgba(255,255,255,.6);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:var(--gb);box-shadow:0 14px 40px rgba(30,40,25,.18),inset 0 1px 0 rgba(255,255,255,.9)}
 </style>
 <style>
 .box.w{background:#f1e9fb;box-shadow:inset 0 0 0 1.5px #7b4fb3}.box.w small{color:#6a3fa3}.box.w small::before{background:#7b4fb3}
