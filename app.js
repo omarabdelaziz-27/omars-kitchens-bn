@@ -444,14 +444,14 @@ function orderView(tab) {
     <div class="tabs" style="margin:0 0 10px"><button data-ot="new" class="${tab === 'new' ? 'on' : ''}">طلبية جديدة</button><button data-ot="mine" class="${tab === 'mine' ? 'on' : ''}">طلبياتي${mine.length ? ' (' + mine.length + ')' : ''}</button>${d.approver ? `<button data-ot="appr" class="${tab === 'appr' ? 'on' : ''}">موافقات الفرع${pendN ? ' ⏳' + pendN : ''}</button>` : ''}</div>
     ${tab === 'new' ? `<p class="hint">اكتب الكمية اللي محتاجها قدام كل صنف وسيب الباقي فاضي. الطلبية بتروح للشيف عمر يوافق عليها، وهو اللي يبعتها للمورد.</p>
     <input id="oqs" placeholder="دوّر على صنف" autocomplete="off">
-    <div id="oql">${Object.keys(secs).map(sc => { const L = its.filter(i => String(i.section).toUpperCase().includes(sc.slice(0, 4))); return L.length ? `<div class="rgh">${secs[sc]}</div>` + L.map(i => `<div class="oli" data-nm="${esc(norm((i.ar || '') + ' ' + i.name).toLowerCase())}">${i.img ? `<img data-f="${esc(i.img)}" alt="">` : '<span class="noimg"></span>'}<span class="grow"><b>${esc(i.ar || i.name)}</b><small>${esc(i.name)}</small></span><input type="number" inputmode="decimal" min="0" step="0.1" data-oq="${esc(i.id)}" value="${esc(OQ.q[i.id] || '')}" placeholder="—" aria-label="الكمية"><small class="ou">${esc(i.unit || '')}</small></div>`).join('') : ''; }).join('')}</div>
+    <div id="oql">${Object.keys(secs).map(sc => { const L = its.filter(i => String(i.section).toUpperCase().includes(sc.slice(0, 4))); return L.length ? `<div class="rgh">${secs[sc]}</div>` + L.map(i => `<div class="oli" data-nm="${esc(norm((i.ar || '') + ' ' + i.name).toLowerCase())}">${i.img ? `<img data-f="${esc(i.img)}" alt="">` : '<span class="noimg"></span>'}<span class="grow"><b>${esc(i.ar || i.name)}</b><small>${esc(i.name)}</small></span><input type="number" inputmode="decimal" min="0" step="0.1" data-oq="${esc(i.id)}" value="${esc(OQ.q[i.id] || '')}" placeholder="—" aria-label="الكمية"><small class="ou">${esc(i.unit || '')}</small><input class="ocm" data-oc="${esc(i.id)}" value="${esc((OQ.c || {})[i.id] || '')}" maxlength="100" placeholder="💬 كومنت على الصنف ده (اختياري) — مثلاً: حجم صغير"></div>`).join('') : ''; }).join('')}</div>
     <label>تاريخ الطلبية</label><input type="date" id="odt" value="${esc(OQ.date || d.today)}" max="${esc(addD(d.today, 7))}">
     <label>ملاحظة للطلبية (اختياري)</label><input id="onote" value="${esc(OQ.note)}" maxlength="200" placeholder="مثلاً: محتاجين الطلبية بدري بكره">
     <div id="am" hidden></div>
     <button class="btn w" id="ogo" style="margin-top:12px">ابعت الطلبية للموافقة <span id="ocnt">${n ? '(' + n + ' صنف)' : ''}</span></button>`
     : tab === 'appr' ? '<div id="oap"></div>' : `<div class="list">${mine.map(L => { const h = L[0], st = OST[h.status] || ['w', h.status]; const sent = L.some(o => o.sentAt);
       return `<div class="card"><div class="top"><b>${dmy(h.date)} · ${esc(h12(h.at.slice(11)))}</b><span class="pill ${st[0]}">${esc(st[1])}</span>${sent ? '<span class="pill k">📲 اتبعتت للمورد</span>' : ''}${h.pending ? '<span class="pill w">لسه متبعتتش (أوفلاين)</span>' : ''}</div><div class="s">${esc(h.by)}</div>
-        <table class="rt">${L.map(o => `<tr class="${o.status === 'اتشال' ? 'bad' : ''}"><td>${esc(o.itemName)}</td><td dir="ltr">${esc(o.qty)} ${esc(o.unit || '')}</td><td>${o.qtyOk !== '' && o.qtyOk != null && String(o.qtyOk) !== String(o.qty) ? `<small class="tro">اتعدّلت لـ ${esc(o.qtyOk)}</small>` : ''}</td></tr>`).join('')}</table>${h.pending ? '' : dateBtn('order', h.id, h.date)}</div>`; }).join('') || '<div class="empty">مفيش طلبيات في آخر أسبوع</div>'}</div>`}`);
+        <table class="rt">${L.map(o => `<tr class="${o.status === 'اتشال' ? 'bad' : ''}"><td>${esc(o.itemName)}${o.comment ? `<br><small class="tro">💬 ${esc(o.comment)}</small>` : ''}</td><td dir="ltr">${esc(o.qty)} ${esc(o.unit || '')}</td><td>${o.qtyOk !== '' && o.qtyOk != null && String(o.qtyOk) !== String(o.qty) ? `<small class="tro">اتعدّلت لـ ${esc(o.qtyOk)}</small>` : ''}</td></tr>`).join('')}</table>${h.pending ? '' : dateBtn('order', h.id, h.date)}</div>`; }).join('') || '<div class="empty">مفيش طلبيات في آخر أسبوع</div>'}</div>`}`);
   $('#sheet').querySelectorAll('[data-ot]').forEach(b => b.onclick = () => orderView(b.dataset.ot));
   if (tab === 'mine') bindDates($('#sheet'), { token: S.tok }, async () => { await syncNow(); orderView('mine'); });
   if ($('#odt')) $('#odt').onchange = e => OQ.date = e.target.value;
@@ -461,10 +461,11 @@ function orderView(tab) {
   const cnt = () => { const k = Object.values(OQ.q).filter(v => num(v) > 0).length; $('#ocnt').textContent = k ? '(' + k + ' صنف)' : ''; };
   $('#sheet').querySelectorAll('[data-oq]').forEach(inp => inp.oninput = () => { OQ.q[inp.dataset.oq] = inp.value; inp.closest('.oli').classList.toggle('on', num(inp.value) > 0); cnt(); });
   $('#sheet').querySelectorAll('[data-oq]').forEach(inp => inp.closest('.oli').classList.toggle('on', num(inp.value) > 0));
+  $('#sheet').querySelectorAll('[data-oc]').forEach(inp => inp.oninput = () => { OQ.c = OQ.c || {}; OQ.c[inp.dataset.oc] = inp.value; });
   $('#onote').oninput = e => OQ.note = e.target.value;
   $('#oqs').oninput = e => { const q = norm(e.target.value).toLowerCase(); $('#oql').querySelectorAll('.oli').forEach(r => r.hidden = q && !r.dataset.nm.includes(q)); };
   $('#ogo').onclick = () => {
-    const lines = Object.keys(OQ.q).filter(k => num(OQ.q[k]) > 0).map(k => { const i = its.find(x => x.id === k); return i ? { item: k, qty: num(OQ.q[k]), name: i.name + (i.ar ? ' – ' + i.ar : ''), unit: i.unit } : null; }).filter(Boolean);
+    const lines = Object.keys(OQ.q).filter(k => num(OQ.q[k]) > 0).map(k => { const i = its.find(x => x.id === k); return i ? { item: k, qty: num(OQ.q[k]), name: i.name + (i.ar ? ' – ' + i.ar : ''), unit: i.unit, comment: ((OQ.c || {})[k] || '').trim() } : null; }).filter(Boolean);
     try { doOp('order', { id: 'O' + rid(), lines, note: OQ.note, date: $('#odt') ? $('#odt').value : '' }, 'الطلبية اتبعتت للموافقة ✔'); OQ = null; } catch (m) { errBox('am', m); }
   };
 }
@@ -499,6 +500,7 @@ async function orderPDF(o) {
     const [en, ar] = String(l.itemName).split(' – ');
     T(i + 1, W - 70, y + 41, 26, '#6b7568', 600); T(ar || en, W - 140, y + 41, 28, G, 700); T(ar ? en : '', 600, y + 41, 24, '#4a5546', 500, 'right', 'ltr');
     T(l.qty, 330, y + 41, 30, G, 800, 'right', 'ltr'); T(l.unit || '', 190, y + 41, 24, '#4a5546', 600, 'right', 'ltr');
+    if (l.comment) { T('💬 ' + l.comment, W - 140, y + 78, 22, '#a85d16', 600); y += 34; x.strokeStyle = '#DDE3D9'; x.beginPath(); x.moveTo(60, y + 62); x.lineTo(W - 60, y + 62); x.stroke(); }
     y += 62;
   });
   y += 30; T(`عدد الأصناف: ${o.lines.length}`, W - 70, y + 20, 26, G, 700);
@@ -519,7 +521,7 @@ async function orderFile(id, sp, X, all) {
   const L = (all || []).filter(o => o.id === id && o.supplier === sp && o.status === 'اتوافق');
   const h = L[0]; if (!h) return toast('مفيش أصناف متوافق عليها');
   toast('بيجهّز ملف الطلبية…');
-  const blob = await orderPDF({ id: '#' + String(id).slice(-6).toUpperCase(), supplier: sp, branch: 'Brown Nose – ' + X.br.name, date: h.date.split('-').reverse().join('/'), note: h.note, who: h.decidedBy, lines: L.map(o => ({ itemName: o.itemName, qty: o.qtyOk !== '' && o.qtyOk != null ? o.qtyOk : o.qty, unit: o.unit })) });
+  const blob = await orderPDF({ id: '#' + String(id).slice(-6).toUpperCase(), supplier: sp, branch: 'Brown Nose – ' + X.br.name, date: h.date.split('-').reverse().join('/'), note: h.note, who: h.decidedBy, lines: L.map(o => ({ comment: o.comment, itemName: o.itemName, qty: o.qtyOk !== '' && o.qtyOk != null ? o.qtyOk : o.qty, unit: o.unit })) });
   const name = `طلبية خضار ${X.br.name} ${h.date}.pdf`, file = new File([blob], name, { type: 'application/pdf' });
   return { blob, file, name };
 }
@@ -533,7 +535,7 @@ function ordersPanel(el, O) {
     const bySup = {}; L.filter(o => o.status === 'اتوافق').forEach(o => (bySup[o.supplier || 'من غير مورد'] = bySup[o.supplier || 'من غير مورد'] || []).push(o));
     return `<div class="card rcv" data-oid="${esc(h.id)}"><div class="top"><b>طلبية ${esc(h.by)}</b><span class="pill ${st[0]}">${esc(st[1])}</span></div>
       <div class="s">${dmy(h.date)} · ${esc(h12(h.at.slice(11)))}${h.note ? ' · ' + esc(h.note) : ''}${h.decidedBy ? ' · القرار: ' + esc(h.decidedBy) : ''}</div>
-      <table class="rt">${L.map(o => `<tr class="${o.status === 'اتشال' ? 'bad' : ''}"><td>${esc(o.itemName)}<br><small>${esc(o.supplier || '')}</small></td><td dir="ltr">${pend || O.editing === h.id ? `<input type="number" inputmode="decimal" min="0" step="0.1" class="oqa" data-it="${esc(o.item)}" value="${esc(pend ? o.qty : (o.qtyOk !== '' ? o.qtyOk : o.qty))}" aria-label="الكمية">` : esc(o.qtyOk !== '' ? o.qtyOk : o.qty)} ${esc(o.unit || '')}</td><td>${!pend && o.qtyOk !== '' && String(o.qtyOk) !== String(o.qty) ? `<small class="tro">الشيف طلب ${esc(o.qty)}</small>` : ''}</td></tr>`).join('')}</table><div class="row" style="gap:6px;margin-top:6px">${dateBtn('order', h.id, h.date)}</div>
+      <table class="rt">${L.map(o => `<tr class="${o.status === 'اتشال' ? 'bad' : ''}"><td>${esc(o.itemName)}<br><small>${esc(o.supplier || '')}</small>${o.comment ? `<br><small class="tro">💬 ${esc(o.comment)}</small>` : ''}</td><td dir="ltr">${pend || O.editing === h.id ? `<input type="number" inputmode="decimal" min="0" step="0.1" class="oqa" data-it="${esc(o.item)}" value="${esc(pend ? o.qty : (o.qtyOk !== '' ? o.qtyOk : o.qty))}" aria-label="الكمية">` : esc(o.qtyOk !== '' ? o.qtyOk : o.qty)} ${esc(o.unit || '')}</td><td>${!pend && o.qtyOk !== '' && String(o.qtyOk) !== String(o.qty) ? `<small class="tro">الشيف طلب ${esc(o.qty)}</small>` : ''}</td></tr>`).join('')}</table><div class="row" style="gap:6px;margin-top:6px">${dateBtn('order', h.id, h.date)}</div>
       ${pend ? `<p class="hint" style="margin:6px 0">عدّل أي كمية لو محتاج (اكتب 0 عشان تشيل الصنف)، وبعدين وافق.</p><div class="row"><button class="btn" data-ok="1">✔ وافق</button><button class="btn r" data-ok="0">✖ ارفض</button></div>` : ''}
       ${(() => { const e = L.filter(o => o.edits).map(o => String(o.edits).split(' | ').slice(-1)[0].replace(/: /, ' — ' + o.itemName.split(' – ').pop() + ': ')); return e.length ? `<p class="hint" style="margin:6px 0;color:#a85d16">✏️ اتعدّلت بعد الموافقة: ${esc(e.join(' · '))}</p>` : ''; })()}
       ${ok && O.editing === h.id ? `<div class="row" style="margin-top:8px"><button class="btn" data-esave="1">💾 احفظ الكميات</button><button class="btn o" data-ecancel="1">إلغاء</button></div>` : ok ? `<button class="btn o w" data-edit="1" style="margin-top:8px">✏️ عدّل الكميات</button>` : ''}
