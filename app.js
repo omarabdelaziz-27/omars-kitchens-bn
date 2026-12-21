@@ -27,8 +27,41 @@ const nowStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad(
 const todayLocal = () => nowStr().slice(0, 10);
 const rid = () => (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).toLowerCase();
 const toast = t => { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2600); };
-const modal = html => { $('#sheet').innerHTML = html; $('#modal').classList.add('on'); };
-const closeM = () => $('#modal').classList.remove('on');
+const modal = html => { const was = $('#modal').classList.contains('on'); $('#sheet').innerHTML = String(html).split('<button class="x" aria-label="إغلاق">×</button>').join('<button class="x xb" aria-label="رجوع">→ رجوع</button>'); $('#modal').classList.add('on'); $('#modal').classList.remove('secure'); if (!was) hpush('m'); };
+/* حماية الريسبيهات: منع النسخ والحفظ، علامة مائية باسم الشيف، وتضبيب الشاشة لما البرنامج يسيب الواجهة */
+function secureRecipes(rec) {
+  const m = $('#modal'); m.classList.add('secure'); SECREC = rec || 'قايمة الريسبيهات'; flushSec();
+  const who = (S.d && S.d.me ? S.d.me.name + ' · ' + S.user : (typeof A !== 'undefined' && A.tok ? 'Executive Chef' : '')) + ' · ' + new Date().toLocaleDateString('en-GB');
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='170'><text x='150' y='95' text-anchor='middle' transform='rotate(-25 150 85)' font-family='Arial' font-size='15' fill='rgba(46,59,42,0.13)'>${esc(who)}</text></svg>`;
+  $('#sheet').style.setProperty('--wm', `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`);
+}
+const isSec = () => $('#modal') && $('#modal').classList.contains('secure') && $('#modal').classList.contains('on');
+let SECREC = '';
+function logSec(ev) { if (!S.tok) return; const p = { token: S.tok, ev, recipe: SECREC, at: nowStr(), ua: navigator.userAgent.slice(0, 120) };
+  call('secLog', p).catch(() => { try { const q = JSON.parse(store.get('bn_secq') || '[]'); q.push(p); store.set('bn_secq', JSON.stringify(q.slice(-30))); } catch (x) { } }); }
+function flushSec() { try { const q = JSON.parse(store.get('bn_secq') || '[]'); if (!q.length || !S.tok || !navigator.onLine) return; store.set('bn_secq', '[]'); q.forEach(p => call('secLog', Object.assign(p, { token: S.tok })).catch(() => { })); } catch (x) { } }
+['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart'].forEach(ev => document.addEventListener(ev, e => { if (isSec() && e.target.closest && e.target.closest('#modal') && !/INPUT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); if (ev === 'copy' || ev === 'cut') logSec('copy'); if (ev === 'contextmenu') logSec('longpress'); } }, true));
+const hidePriv = on => document.body.classList.toggle('hidepriv', on);
+const touchDev = matchMedia('(pointer:coarse)').matches;
+document.addEventListener('visibilitychange', () => hidePriv(document.hidden));
+window.addEventListener('blur', () => { hidePriv(true); if (isSec() && !touchDev) logSec('snip'); }); window.addEventListener('focus', () => hidePriv(false));
+document.addEventListener('keyup', e => { if (e.key === 'PrintScreen' && isSec()) { try { navigator.clipboard.writeText('').catch(() => { }); } catch (x) { } hidePriv(true); toast('السكرين شوت ممنوع على الريسبيهات — اتسجّلت المحاولة'); logSec('printscreen'); setTimeout(() => hidePriv(false), 1500); } });
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && /^[cpsu]$/i.test(e.key) && isSec()) { e.preventDefault(); toast('ممنوع'); logSec('shortcut'); } });
+/* زرار الرجوع (بتاع الموبايل أو اللي في الشاشة) يرجّع خطوة واحدة بدل ما يقفل البرنامج */
+let HSKIP = 0, HEXIT = 0;
+const hpush = k => { try { history.pushState({ bn: k }, ''); } catch (e) { } };
+const hst = () => (history.state && history.state.bn) || '';
+const closeM = () => { if (!$('#modal').classList.contains('on')) return; $('#modal').classList.remove('on'); if (hst() === 'm') { HSKIP = 1; history.back(); } };
+function goBack() {
+  const m = $('#modal');
+  if (m && m.classList.contains('on')) { const ib = $('#sheet').querySelector('#rbk,#lbk,#bbk,[data-back]'); if (ib) { ib.click(); if (m.classList.contains('on')) hpush('m'); } else m.classList.remove('on'); return; }
+  if (BOOT.mode === 'app' && typeof S !== 'undefined' && S.unit) { S.unit = ''; homeView(); window.scrollTo(0, 0); return; }
+  if (BOOT.mode === 'admin' && typeof A !== 'undefined' && A.tab && A.tab !== 'dash') { if (A.tab === 'lay' && A.edit && !confirmLeave()) { hpush('t'); return; } A.tab = 'dash'; adminView(); window.scrollTo(0, 0); return; }
+  if (!HEXIT) { HEXIT = 1; hpush('h'); toast('دوس رجوع كمان مرة عشان تقفل البرنامج'); setTimeout(() => HEXIT = 0, 2500); } else history.back();
+}
+window.addEventListener('popstate', () => { if (HSKIP) { HSKIP = 0; return; } goBack(); });
+if (!hst()) { try { history.replaceState({ bn: 'base' }, ''); } catch (e) { } hpush('h'); }
+const stepBack = (k, fn) => { if (hst() === k) history.back(); else fn(); };
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('.x')) closeM(); });
 const dmy = s => s ? s.slice(8,10) + '/' + s.slice(5,7) : '';
 const dayDiff = (a, b) => Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 864e5);
@@ -165,6 +198,7 @@ const IC = {
   grid: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   sheet: '<path d="M3 7.5v-3A1.5 1.5 0 014.5 3h3M16.5 3h3A1.5 1.5 0 0121 4.5v3M21 16.5v3a1.5 1.5 0 01-1.5 1.5h-3M7.5 21h-3A1.5 1.5 0 013 19.5v-3"/><path d="M8 6.5h5.5l2.5 2.5v8.5H8z"/><path d="M10.5 12h3M10.5 14.8h3"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/><path d="M4 20L20 4"/>',
   can: '<ellipse cx="12" cy="5.5" rx="6" ry="2.5"/><path d="M6 5.5v13c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-13"/><path d="M6 10.5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/>',
   cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15.2l2 2 4-4"/>',
   pot: '<path d="M4 10h16v6a4 4 0 01-4 4H8a4 4 0 01-4-4z"/><path d="M2 10h20M9 6.5c0-1 .8-1.5.8-2.5M12.5 6.5c0-1 .8-1.5.8-2.5"/>',
@@ -193,7 +227,7 @@ function homeView(note) {
       <span class="pill ${s.t === d.settings.checks.length ? 'k' : ''}">الحرارة ${s.t}/${d.settings.checks.length}</span></div></button>`; }).join('')}</div>`;
   $('#recb').onclick = () => recipesList(); $('#rcvb').onclick = recvStart; $('#qzb').onclick = quizStart; $('#secb').onclick = photosDay; $('#ordb').onclick = () => { if (S.d.approver && (S.d.orders || []).some(o => o.status === 'مستني موافقة')) { orderStart().then(() => orderView('appr')); } else orderStart(); }; $('#shtb').onclick = sheetsMenu; $('#schb').onclick = schedChef; $('#dryb').onclick = dryStart; pushCard();
   bindAlerts(d);
-  app.querySelectorAll('.unit').forEach(b => b.onclick = () => { S.unit = b.dataset.u; S.note = ''; unitView(); window.scrollTo(0, 0); });
+  app.querySelectorAll('.unit').forEach(b => b.onclick = () => { S.unit = b.dataset.u; S.note = ''; hpush('u'); unitView(); window.scrollTo(0, 0); });
   app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveForm(d.batches.find(x => x.id === b.dataset.mv)));
   app.querySelectorAll('[data-out]').forEach(b => b.onclick = () => outForm(d.batches.find(x => x.id === b.dataset.out), 'هالك'));
 }
@@ -212,7 +246,7 @@ function unitView() {
     const sub = st === 'r' ? 'فيه منتهي' : st === 'w' ? 'فيه صنف غلط' : st === 'o' ? 'قرب ينتهي' : bs.length ? bs.length + ' صنف' : 'فاضي';
     return `<button class="box ${st}" data-s="${esc(bx.id)}">${esc(bx.label)}<small>${sub}</small></button>`;
   });
-  app.innerHTML = `${alertsHTML(d)}${d.units.length > 1 ? '<button class="back" id="bk">→ كل التلاجات</button>' : ''}
+  app.innerHTML = `${alertsHTML(d)}<button class="back" id="bk">→ رجوع</button>
     <h1>${esc(u.name)}</h1><p class="m">${esc(u.en)} · ${lim}</p>
     <div class="temps">${tc}<button class="btn" id="tb">سجّل الحرارة</button></div>
     <button class="btn w o" id="uph" style="margin:8px 0">📷 صوّر ${esc(u.kind === 'freezer' ? 'الفريزر' : 'التلاجة')} من جوه ${(d.photos || []).some(x => x.unit === u.id) ? '<span class="pill k">✓ اتصوّرت النهارده</span>' : '<span class="pill r">لسه النهارده</span>'}</button>${camInput('uphin')}
@@ -220,7 +254,7 @@ function unitView() {
     <div class="legend"><span><i style="background:var(--g)"></i>فيه أصناف</span><span><i style="background:var(--or)"></i>ينتهي النهارده/بكره</span><span><i style="background:var(--red)"></i>فيه منتهي</span><span><i style="background:#7b4fb3"></i>صنف في غير مكانه</span></div>
     <p class="m">دوس على أي خانة عشان تشوف اللي فيها أو تدخّل/تطلّع/تنقل صنف.</p>
     <button class="btn w rc" id="recb">📖 الريسبيهات</button>`;
-  if ($('#bk')) $('#bk').onclick = () => { S.unit = ''; homeView(); };
+  if ($('#bk')) $('#bk').onclick = () => stepBack('u', () => { S.unit = ''; homeView(); });
   $('#tb').onclick = () => tempForm(u);
   bindAlerts(d);
   $('#uph').onclick = () => $('#uphin').click();
@@ -284,6 +318,7 @@ function recipeView(id, back) {
     ${(r.tools || []).length ? `<h4 class="rh">الأدوات</h4><p class="m">${r.tools.map(esc).join(' · ')}</p>` : ''}
     <h4 class="rh">طريقة التحضير</h4><ol class="rs">${(r.method || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
     ${(r.steps || []).length ? `<h4 class="rh">صور الخطوات</h4>${r.steps.map(f => `<img class="rimg" data-f="${esc(f)}" alt="">`).join('')}` : ''}`);
+  secureRecipes(r.name);
   if ($('#rbk')) $('#rbk').onclick = back;
   const again = () => recipeView(id, back);
   $('#sheet').querySelectorAll('[data-lk]').forEach(b => b.onclick = e => { e.stopPropagation(); recipeView(b.dataset.lk, again); });
@@ -339,6 +374,7 @@ function recipesList(q, tab) {
   modal(`<div class="hd"><h3>📖 الريسبيهات</h3><button class="x" aria-label="إغلاق">×</button></div>
     ${hasD ? `<div class="tabs" style="margin:0 0 10px"><button data-tb="d" class="${tab === 'd' ? 'on' : ''}">🍽 الأطباق</button><button data-tb="p" class="${tab === 'p' ? 'on' : ''}">🥣 التجهيزات</button></div>` : ''}
     <input id="rq" placeholder="دوّر بالاسم عربي أو إنجليزي" value="${esc(q)}" autocomplete="off"><div id="rl" style="margin-top:10px"></div>`);
+  secureRecipes();
   $('#sheet').querySelectorAll('[data-tb]').forEach(b => b.onclick = () => recipesList($('#rq').value, b.dataset.tb));
   $('#rq').addEventListener('input', show); show();
 }
@@ -368,14 +404,14 @@ function alertsHTML(d) {
 }
 function bindAlerts(d) {
   const a = dueAlerts(d);
-  app.querySelectorAll('[data-al]').forEach(b => b.onclick = () => { const x = a[+b.dataset.al]; if (x.quiz) { quizStart(); } else if (x.photo && /^sec_/.test(x.unit)) { photosDay(); } else if (x.photo) { S.unit = x.unit; unitView(); window.scrollTo(0, 0); if ($('#uphin')) $('#uphin').click(); } else { S.unit = x.unit; unitView(); window.scrollTo(0, 0); const u = d.units.find(y => y.id === x.unit); if (u) tempForm(u); } });
+  app.querySelectorAll('[data-al]').forEach(b => b.onclick = () => { const x = a[+b.dataset.al]; if (x.quiz) { quizStart(); } else if (x.photo && /^sec_/.test(x.unit)) { photosDay(); } else if (x.photo) { S.unit = x.unit; hpush('u'); unitView(); window.scrollTo(0, 0); if ($('#uphin')) $('#uphin').click(); } else { S.unit = x.unit; hpush('u'); unitView(); window.scrollTo(0, 0); const u = d.units.find(y => y.id === x.unit); if (u) tempForm(u); } });
   let seen = []; try { seen = JSON.parse(sessionStorage.getItem('bn_beeped') || '[]'); } catch (e) {}
   const fresh = a.filter(x => seen.indexOf(d.today + x.k) < 0);
   if (fresh.length) { beep(); try { sessionStorage.setItem('bn_beeped', JSON.stringify(seen.concat(fresh.map(x => d.today + x.k)))); } catch (e) {} if (navigator.vibrate) try { navigator.vibrate([300, 150, 300]); } catch (e) {} }
 }
 let AC = null;
 function beep() {
-  try { if (store.get('bn_mute') === '1') return; AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
     [0, 0.35].forEach(t0 => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(AC.destination); const t = AC.currentTime + t0; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); o.start(t); o.stop(t + 0.3); });
   } catch (e) {}
 }
@@ -844,13 +880,14 @@ function pushAdminBind() { const b = $('#apon'); if (!b) return; b.onclick = asy
 /* ===================== الجدول الأسبوعي (جوه البرنامج) ===================== */
 let SJ = null;
 const shortSh = s => String(s || '').split(' ')[0];
+const shCls = s => /مسا/.test(s) ? 'ev' : /سهر|ليل/.test(s) ? 'nt' : /دبل/.test(s) ? 'db' : 'mo';
 const posLbl = k => { const p = (SJ.positions || []).find(x => x[0] === k); return p ? p[1] + ' · ' + p[2] : ''; };
 const posCls = k => ({ km: 'p1', sous: 'p2', cdp: 'p3', commis: 'p4', steward: 'p5' })[k] || 'p0';
 function schedCell(c, me) {
   if (!c) return '<span class="sd e">—</span>';
   if (c.off === 'إجازة') return '<span class="sd off">إجازة</span>';
   if (c.off === 'نقل') return `<span class="sd mv ${c.move === 'مستني موافقة' ? 'pend' : c.move === 'اترفض' ? 'rej' : ''}">↪ ${esc(SJ.bn[c.atBranch] || c.atBranch)}${c.move === 'مستني موافقة' ? ' ⏳' : c.move === 'اترفض' ? ' ✖' : ''}<small>${esc(shortSh(c.shift))}</small></span>`;
-  return `<span class="sd">${esc(shortSh(c.shift) || 'شغال')}</span>`;
+  return `<span class="sd ${shCls(c.shift)}">${esc(shortSh(c.shift) || 'شغال')}</span>`;
 }
 async function schedOpen(el, auth, branch, onBack) {
   el.innerHTML = '<div class="empty">⏳ بيحمّل الجدول…</div>';
@@ -870,10 +907,11 @@ function schedDraw() {
   el.innerHTML = `<div class="row" style="align-items:end;gap:6px"><div class="grow"><label>الأسبوع</label><select id="sjw" ${editing ? 'disabled' : ''}>${[-7, 0, 7, 14].map(n => addD(SJ.weekStart, n)).map(x => `<option value="${x}" ${x === w ? 'selected' : ''}>${dmy(x).slice(0, 5)} ← ${dmy(addD(x, 6)).slice(0, 5)}${x === SJ.weekStart ? ' (الأسبوع ده)' : ''}</option>`).join('')}</select></div>
     ${SJ.canEdit && !editing && w >= addD(SJ.weekStart, -7) ? '<button class="btn" id="sje" style="flex:0 0 auto">✏️ عدّل</button>' : ''}</div>
     ${pend.length ? `<h4 class="rh">🔁 طلبات نقل مستنية موافقتك</h4><div class="list">${pend.map(r => `<div class="li"><b class="grow">${esc(r.name)} ← ${esc(SJ.bn[r.atBranch])}</b><span>${DAYS[(new Date(r.date + 'T12:00:00Z').getUTCDay() + 1) % 7]} ${dmy(r.date).slice(0, 5)}</span><div class="row" style="gap:6px;width:100%;margin-top:6px"><button class="mini" data-mv="${esc(r.user)}|${r.date}|1">✔ موافق</button><button class="mini" data-mv="${esc(r.user)}|${r.date}|0">✖ رفض</button></div></div>`).join('')}</div>` : ''}
+    <div class="shl">${[...new Set(SJ.shifts)].map(s => `<span class="sd ${shCls(s)}">${esc(s)}</span>`).join('')}<span class="sd off">إجازة</span></div>
     ${editing ? '<p class="hint">دوس على اسم أي حد تحدد البوزيشن بتاعه، وعلى أي خانة تختار: شيفت، إجازة، أو نقل لفرع تاني (النقل بيروح للشيف التنفيذي يوافق).</p><button class="btn o w" id="sjadd" style="margin-bottom:8px">+ ضيف حد من غير حساب (زي الاستيوارد)</button>' : ''}
     <div class="scroll"><table class="sch"><tr><th>الشيف</th>${dd.map((x, i) => `<th class="${x === t ? 'td' : ''}">${DAYS[i]}<br><small>${dmy(x).slice(0, 5)}</small></th>`).join('')}</tr>
     ${(editing ? SJ.edit.users : SJ.users).filter(u => !u.remove).map(u => `<tr><td>${editing ? `<button class="nmb" data-nm="${esc(u.user)}">` : ''}${esc(u.name)}<br><small class="pos ${posCls(u.pos)}">${esc(posLbl(u.pos) || (editing ? '+ حدد البوزيشن' : ''))}</small>${u.staff ? '<small class="ns">من غير حساب</small>' : ''}${editing ? '</button>' : ''}</td>${dd.map(x => `<td class="${x === t ? 'td' : ''}">${editing ? `<button class="sdb" data-u="${esc(u.user)}" data-d="${x}">${schedCell((M[u.user] || {})[x])}</button>` : schedCell((M[u.user] || {})[x])}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="8">مفيش شيفات</td></tr>'}
-    ${inn.length ? `<tr><th colspan="8" style="text-align:start">جايين من فرع تاني</th></tr>` + [...new Set(inn.map(r => r.user))].map(us => { const R = inn.filter(r => r.user === us); return `<tr><td>${esc(R[0].name)}<br><small>${esc(SJ.bn[R[0].branch])}</small></td>${dd.map(x => { const c = R.find(r => r.date === x); return `<td>${c ? `<span class="sd in">${esc(shortSh(c.shift) || 'شغال')}</span>` : ''}</td>`; }).join('')}</tr>`; }).join('') : ''}</table></div>
+    ${inn.length ? `<tr><th colspan="8" style="text-align:start">جايين من فرع تاني</th></tr>` + [...new Set(inn.map(r => r.user))].map(us => { const R = inn.filter(r => r.user === us); return `<tr><td>${esc(R[0].name)}<br><small>${esc(SJ.bn[R[0].branch])}</small></td>${dd.map(x => { const c = R.find(r => r.date === x); return `<td>${c ? `<span class="sd in ${shCls(c.shift)}">${esc(shortSh(c.shift) || 'شغال')}</span>` : ''}</td>`; }).join('')}</tr>`; }).join('') : ''}</table></div>
     <div id="sjm" hidden></div>
     ${editing ? `<div class="row" style="margin-top:10px"><button class="btn" id="sjs">حفظ الجدول</button><button class="btn o" id="sjc">إلغاء</button></div>` : ''}`;
   const q = s => el.querySelector(s);
@@ -990,6 +1028,14 @@ function bindDates(root, auth, after) {
       try { await call('setDate', Object.assign({ kind, id, row, date: box.querySelector('#cdd').value }, auth)); box.remove(); toast('التاريخ اتغيّر ✔'); await after(); } catch (m) { btn.disabled = false; errBox('cdm', m); } }; });
 }
 const shRange = L => { const D = L.map(x => x.date).filter(Boolean).sort(); return !D.length ? '' : D[0] === D[D.length - 1] ? dmy(D[0]) : dmy(D[0]).slice(0, 5) + ' ← ' + dmy(D[D.length - 1]); };
+function secTab() {
+  const d = A.d, L = (d.seclog || []).filter(x => x.branch === A.br).slice().reverse();
+  const by = {}; L.forEach(x => by[x.name] = (by[x.name] || 0) + 1);
+  $('#tab').innerHTML = `<p class="hint">أي حد يحاول ياخد سكرين شوت للريسبيهات أو ينسخها بيتسجّل هنا (آخر 60 يوم)، وبيوصلك إشعار. الريسبيهات عليها علامة مائية باسم الشيف، فلو صورة اتسرّبت هتعرف صاحبها.</p>
+    ${Object.keys(by).length ? `<div class="list">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([n, c]) => `<div class="li"><b class="grow">${esc(n)}</b><span class="pill r">${c} محاولة</span></div>`).join('')}</div>` : ''}
+    <h2>كل المحاولات</h2><div class="list">${L.map(x => `<div class="li"><span class="grow" style="text-align:start"><b>${esc(x.name)}</b><small>${esc(x.event)}${x.recipe ? ' · ' + esc(x.recipe) : ''}</small><small>${esc(x.at)} · ${esc(/iPhone|iPad/.test(x.ua) ? 'آيفون' : /Android/.test(x.ua) ? 'أندرويد' : /Windows/.test(x.ua) ? 'ويندوز' : /Mac/.test(x.ua) ? 'ماك' : 'جهاز')}</small></span></div>`).join('') || '<div class="empty">مفيش محاولات ✔</div>'}</div>
+    <p class="hint">ملحوظة: الموبايل نفسه مش بيبلّغ عن زرار السكرين شوت، فاللي بيتسجّل هو اللي البرنامج يقدر يحسّه (Print Screen وأدوات القص على اللاب، والنسخ، والضغطة الطويلة).</p>`;
+}
 function groupBy(L, k) { const g = {}; L.forEach(x => (g[x[k]] = g[x[k]] || []).push(x)); return Object.keys(g).map(x => g[x]).sort((a, b) => a[0].at < b[0].at ? 1 : -1); }
 
 /* ===================== إشعارات الموبايل (Firebase) ===================== */
@@ -1529,18 +1575,19 @@ function adminView() {
   document.body.classList.remove('glassbg');
   const d = A.d, reqs = d.users.filter(u => u.request || u.status === 'pending' || u.status === 'renewal');
   const ordP = (d.orders || []).some(o => o.branch === A.br && o.status === 'مستني موافقة');
-  const tabs = [['dash', 'الداشبورد', 'dash', 'c4', 0], ['map', 'التلاجات', 'fridge', 'c7', 0], ['req', 'الموافقات', 'ok', 'c2', reqs.length], ['users', 'الشيفات', 'users', 'c3', 0], ['recv', 'الاستلام', 'box', 'c1', 0], ['ord', 'الطلبيات', 'leaf', 'c2', ordP ? '⏳' : 0], ['wst', 'الويست', 'trash', 'c6', 0], ['sht', 'التجهيزات والتحويل', 'sheet', 'c8', 0], ['dry', 'المعلبات والدراي', 'can', 'c5', dryNearA().length], ['sched', 'الجدول الأسبوعي', 'cal', 'c3', 0], ['photos', 'الصور', 'cam', 'c8', 0], ['quiz', 'التدريب', 'cap', 'c4', 0], ['rec', 'الريسبيهات', 'book', 'c5', 0], ['lay', 'التقسيمة', 'grid', 'c7', 0], ['log', 'السجل', 'clock', 'c6', 0]];
+  const tabs = [['dash', 'الداشبورد', 'dash', 'c4', 0], ['map', 'التلاجات', 'fridge', 'c7', 0], ['req', 'الموافقات', 'ok', 'c2', reqs.length], ['users', 'الشيفات', 'users', 'c3', 0], ['recv', 'الاستلام', 'box', 'c1', 0], ['ord', 'الطلبيات', 'leaf', 'c2', ordP ? '⏳' : 0], ['wst', 'الويست', 'trash', 'c6', 0], ['sht', 'التجهيزات والتحويل', 'sheet', 'c8', 0], ['dry', 'المعلبات والدراي', 'can', 'c5', dryNearA().length], ['sched', 'الجدول الأسبوعي', 'cal', 'c3', 0], ['sec', 'محاولات التصوير', 'eye', 'c5', (d.seclog || []).filter(x => x.branch === A.br && String(x.at).slice(0, 10) === d.today).length], ['photos', 'الصور', 'cam', 'c8', 0], ['quiz', 'التدريب', 'cap', 'c4', 0], ['rec', 'الريسبيهات', 'book', 'c5', 0], ['lay', 'التقسيمة', 'grid', 'c7', 0], ['log', 'السجل', 'clock', 'c6', 0]];
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
     <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(h12(d.nowHM))} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
     ${adminAlerts().map(a => `<button class="alert" data-gt="${a[0]}">${esc(a[1])}</button>`).join('')}
     ${A.tab === 'dash' ? pushAdminCard() : ''}<div class="springboard adm">${tabs.map(([k, t, ic, c, b]) => `<button class="app ${A.tab === k ? 'on' : ''}" data-t="${k}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${esc(t)}</span></button>`).join('')}</div><div id="tab"></div>`;
   app.querySelectorAll('.brs button').forEach(b => b.onclick = () => { if (A.edit && !confirmLeave()) return; A.br = b.dataset.b; store.set('bn_abr', A.br); A.edit = null; A.fc = ''; adminView(); });
-  app.querySelectorAll('.adm .app').forEach(b => b.onclick = () => { if (b.dataset.t === 'rec') return recipesList(); if (A.tab === 'lay' && b.dataset.t !== 'lay' && A.edit && !confirmLeave()) return; A.tab = b.dataset.t; adminView(); });
+  app.querySelectorAll('.adm .app').forEach(b => b.onclick = () => { if (b.dataset.t === 'rec') return recipesList(); if (A.tab === 'lay' && b.dataset.t !== 'lay' && A.edit && !confirmLeave()) return; if (b.dataset.t === A.tab) return; const from = A.tab; A.tab = b.dataset.t; if (A.tab === 'dash') { if (hst() === 't') { HSKIP = 1; history.back(); } } else if (from === 'dash') hpush('t'); adminView(); });
   $('#rf').onclick = adminLoad;
-  app.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { A.tab = b.dataset.gt; adminView(); });
+  app.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { if (A.tab === 'dash') hpush('t'); A.tab = b.dataset.gt; adminView(); });
+  if (A.tab !== 'dash') { const bb = document.createElement('button'); bb.className = 'back'; bb.id = 'tbk'; bb.textContent = '→ رجوع للداشبورد'; $('#tab').before(bb); bb.onclick = () => stepBack('t', () => { A.tab = 'dash'; adminView(); }); }
   if (A.tab === 'dash') pushAdminBind();
-  ({ recv: recvTab, wst: wasteTab, sht: sheetsTab, dry: dryTab, sched: schedTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
+  ({ sec: secTab, recv: recvTab, wst: wasteTab, sht: sheetsTab, dry: dryTab, sched: schedTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
 }
 const confirmLeave = () => { if (!A.dirty) return true; toast('احفظ التقسيمة أو دوس «إلغاء التعديلات» الأول'); return false; };
 
