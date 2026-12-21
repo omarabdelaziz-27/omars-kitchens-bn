@@ -1591,11 +1591,12 @@ function adminView() {
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
     <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(h12(d.nowHM))} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
+    <div class="srch"><input id="aq" type="search" placeholder="🔍 دوّر على صنف، ريسبي، شيف… أو اسأل أي سؤال" autocomplete="off" value="${esc(A.q || '')}"><button id="aqa" class="btn">✨ اسأل</button></div><div id="aqr"></div>
     ${adminAlerts().map(a => `<button class="alert" data-gt="${a[0]}">${esc(a[1])}</button>`).join('')}
     ${A.tab === 'dash' ? pushAdminCard() : ''}<div class="springboard adm">${tabs.map(([k, t, ic, c, b]) => `<button class="app ${A.tab === k ? 'on' : ''}" data-t="${k}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${esc(t)}</span></button>`).join('')}</div><div id="tab"></div>`;
   app.querySelectorAll('.brs button').forEach(b => b.onclick = () => { if (A.edit && !confirmLeave()) return; A.br = b.dataset.b; store.set('bn_abr', A.br); A.edit = null; A.fc = ''; adminView(); });
   app.querySelectorAll('.adm .app').forEach(b => b.onclick = () => { if (b.dataset.t === 'rec') return recipesList(); if (A.tab === 'lay' && b.dataset.t !== 'lay' && A.edit && !confirmLeave()) return; if (b.dataset.t === A.tab) return; const from = A.tab; A.tab = b.dataset.t; if (A.tab === 'dash') { if (hst() === 't') { HSKIP = 1; history.back(); } } else if (from === 'dash') hpush('t'); adminView(); });
-  $('#rf').onclick = adminLoad;
+  $('#rf').onclick = adminLoad; bindSearch();
   app.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { if (A.tab === 'dash') hpush('t'); A.tab = b.dataset.gt; adminView(); });
   if (A.tab !== 'dash') { const bb = document.createElement('button'); bb.className = 'back'; bb.id = 'tbk'; bb.textContent = '→ رجوع للداشبورد'; $('#tab').before(bb); bb.onclick = () => stepBack('t', () => { A.tab = 'dash'; adminView(); }); }
   if (A.tab === 'dash') pushAdminBind();
@@ -1657,6 +1658,48 @@ function kpiList(k) {
     <div class="list" id="kl">${rows.length ? rows.map((r, i) => `<button class="li kli" data-i="${i}"><b class="grow">${esc(r.t)}</b>${r.v ? `<span><bdi dir="ltr">${esc(r.v)}</bdi></span>` : ''}${r.pill ? `<span class="pill ${r.pill[0]}">${esc(r.pill[1])}</span>` : ''}${r.s ? `<div class="s">${esc(r.s)}</div>` : ''}</button>`).join('') : '<div class="empty">مفيش حاجة هنا ✔</div>'}</div>`);
   if ($('#kq')) $('#kq').addEventListener('input', e => { const n = norm(e.target.value); $('#kl').querySelectorAll('.kli').forEach(el => el.hidden = n && !norm(el.textContent).includes(n)); });
   $('#kl').querySelectorAll('.kli').forEach(el => el.onclick = () => { const r = rows[+el.dataset.i]; if (r.b) batchInfo(r.b, () => kpiList(k)); else if (r.tab) { closeM(); A.tab = r.tab; adminView(); } else { closeM(); A.tab = 'dash'; } });
+}
+/* ===== البحث + المساعد (للشيف التنفيذي بس) ===== */
+function searchAll(q) {
+  const d = A.d, n = norm(q).toLowerCase(), has = s => norm(s).toLowerCase().includes(n), out = [], bnm = id => ((d.layout || []).find(b => b.id === id) || {}).name || id;
+  (d.batches || []).filter(b => has(b.item)).slice(0, 12).forEach(b => out.push({ g: '📦 في التلاجات', t: b.item, s: `${b.qty} ${b.uom} · ${b.unitName || ''} · ${bnm(b.branch)} · ينتهي ${dmy(b.exp)}`, go: () => { A.br = b.branch; store.set('bn_abr', A.br); batchInfo(b, closeM); } }));
+  (REC.list || []).filter(r => has(r.name) || (r.items || []).some(has)).slice(0, 8).forEach(r => out.push({ g: '📖 الوصفات', t: r.name, s: (r.items || []).slice(0, 4).join('، '), go: () => recipeView(r.id) }));
+  (d.users || []).filter(u => has(u.name) || has(u.username)).slice(0, 6).forEach(u => out.push({ g: '👨‍🍳 الشيفات', t: u.name, s: `${u.username} · ${bnm(u.branch || 'd5')} · ${u.status === 'active' ? 'شغال' : u.status}`, go: () => { A.br = u.branch || A.br; A.tab = 'users'; hpush('t'); adminView(); } }));
+  const last = (L, k) => { const m = {}; L.forEach(x => { if (has(x[k])) m[norm(x[k])] = x; }); return Object.values(m); };
+  last(d.waste || [], 'itemName').slice(0, 5).forEach(x => out.push({ g: '🗑 الويست (آخر 30 يوم)', t: x.itemName, s: `آخر مرة ${dmy(String(x.date || x.at).slice(0, 10))} · ${x.qty} ${x.unit} · ${x.reason || ''}`, go: () => { A.br = x.branch; A.tab = 'wst'; hpush('t'); adminView(); } }));
+  last(d.recv || [], 'itemName').slice(0, 5).forEach(x => out.push({ g: '🚚 الاستلام (آخر 30 يوم)', t: x.itemName, s: `آخر استلام ${dmy(x.date)} · ${x.qty} ${x.unit} · ${x.supplier || ''}`, go: () => { A.br = x.branch; A.tab = 'recv'; hpush('t'); adminView(); } }));
+  last(d.orders || [], 'itemName').slice(0, 5).forEach(x => out.push({ g: '🥬 طلبيات الخضار', t: x.itemName, s: `${dmy(x.date)} · ${x.qty} ${x.unit} · ${x.status}`, go: () => { A.br = x.branch; A.tab = 'ord'; hpush('t'); adminView(); } }));
+  (d.dry || []).filter(x => x.status === 'active' && has(x.item)).slice(0, 5).forEach(x => out.push({ g: '🥫 المعلبات والدراي', t: x.item, s: `${x.qty || ''} ${x.unit || ''} · ينتهي ${dmy(x.exp)}`, go: () => { A.br = x.branch; A.tab = 'dry'; hpush('t'); adminView(); } }));
+  return out;
+}
+function bindSearch() {
+  const inp = $('#aq'), box = $('#aqr'); if (!inp) return; loadRecipes();
+  const draw = () => { const q = inp.value.trim(); A.q = q; if (q.length < 2) { box.innerHTML = ''; return; }
+    const R = searchAll(q); let g = '';
+    box.innerHTML = `<div class="list sres">${R.map((r, i) => (r.g !== g ? `<div class="rgh">${esc(g = r.g)}</div>` : '') + `<button class="li" data-sr="${i}"><span class="grow" style="text-align:start"><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span></button>`).join('') || '<div class="empty">مفيش نتايج — دوس «✨ اسأل» والمساعد يدوّرلك</div>'}</div>`;
+    box.querySelectorAll('[data-sr]').forEach(b => b.onclick = () => { const r = R[+b.dataset.sr]; inp.value = ''; A.q = ''; box.innerHTML = ''; r.go(); }); };
+  inp.oninput = draw; draw();
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); askOpen(inp.value.trim()); } };
+  $('#aqa').onclick = () => askOpen(inp.value.trim());
+}
+A.chat = A.chat || [];
+function askOpen(q) {
+  modal(`<div class="hd"><h3>✨ المساعد</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <p class="hint">اسأل عن أي حاجة في البرنامج: المخزون، الويست، الاستلام، الطلبيات، الحرارة، الجدول، الشيفات، الامتحانات… والإجابة من بيانات البرنامج بس.</p>
+    <div id="chl" class="chl"></div>
+    <div class="row chin"><textarea id="chq" rows="2" placeholder="مثلًا: كام كيلو طماطم اتهلك الشهر ده؟"></textarea><button class="btn" id="chs">إرسال</button></div>
+    ${A.chat.length ? '<button class="mini" id="chc" style="margin-top:6px">🗑 محادثة جديدة</button>' : ''}`);
+  const drawC = () => { $('#chl').innerHTML = A.chat.map(m => `<div class="msg ${m.r}">${esc(m.t).replace(/\n/g, '<br>')}</div>`).join('') || '<div class="empty">ابدأ بسؤال 👇</div>'; $('#chl').scrollTop = 1e6; };
+  const send = async q => { q = String(q || '').trim(); if (!q || A.chatBusy) return; if (!navigator.onLine) return toast('المساعد محتاج نت');
+    const hist = A.chat.slice(-6); A.chat.push({ r: 'u', t: q }); A.chatBusy = 1; drawC(); $('#chq').value = '';
+    $('#chl').insertAdjacentHTML('beforeend', '<div class="msg a wait" id="chw">بيدوّر في البيانات…</div>'); $('#chl').scrollTop = 1e6;
+    try { const r = await call('adminAsk', { atoken: A.tok, q, br: A.br, hist }); A.chat.push({ r: 'a', t: r.a }); }
+    catch (e) { A.chat.push({ r: 'a', t: '⚠ ' + (e === OFFLINE ? 'مفيش نت' : e) }); }
+    A.chatBusy = 0; if ($('#chl')) drawC(); };
+  drawC(); $('#chs').onclick = () => send($('#chq').value);
+  $('#chq').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('#chq').value); } };
+  if ($('#chc')) $('#chc').onclick = () => { A.chat = []; askOpen(''); };
+  if (q) { if ($('#aq')) { $('#aq').value = ''; A.q = ''; $('#aqr').innerHTML = ''; } send(q); }
 }
 function batchInfo(b, back) {
   const X = AB(), t = A.d.today, sl = X.slots.find(x => x.id === b.slot), home = homeOf(X.slots, b.item, b.slot), r = recFor(b.item);
