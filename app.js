@@ -257,7 +257,7 @@ function unitView() {
   if ($('#bk')) $('#bk').onclick = () => stepBack('u', () => { S.unit = ''; homeView(); });
   $('#tb').onclick = () => tempForm(u);
   bindAlerts(d);
-  $('#uph').onclick = () => $('#uphin').click();
+  $('#uph').onclick = () => { if (!inFWin(d.settings)) return toast('تصوير التلاجات ' + fwinTxt(d.settings)); $('#uphin').click(); };
   $('#uphin').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const b64 = await shrinkImg(f, 1100, 0.6), m = await photoMeta(b64, f); doOp('photo', Object.assign({ id: 'P' + rid(), unit: u.id, b64 }, m), 'الصورة اتبعتت ✔'); } catch (m) { toast(String(m)); } };
   $('#recb').onclick = () => recipesList();
   app.querySelectorAll('.box').forEach(b => b.onclick = () => slotView(b.dataset.s));
@@ -383,6 +383,10 @@ function recipesList(q, tab) {
 const addMin = (hm, m) => { const [h, mi] = hm.split(':').map(Number), t = h * 60 + mi + m; return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 const SECTIONS = [{ id: 'sec_hot', name: 'قسم السخن', ic: '🔥' }, { id: 'sec_gm', name: 'قسم الجارد مانجيه', ic: '🥗' }, { id: 'sec_prep', name: 'قسم التجهيزات', ic: '🔪' }, { id: 'sec_shelf', name: 'الشيلف', ic: '🗄' }];
 const PHOTO_UNITS = d => SECTIONS.concat(d.units.map(u => ({ id: u.id, name: u.name })));
+const FWIN = s => ({ from: (s && s.fridge_from) || '21:00', to: (s && s.fridge_to) || '23:59' });
+const inFWin = s => { const w = FWIN(s), n = nowHMlocal(); return n >= w.from && n <= w.to; };
+const nowHMlocal = () => { const x = new Date(); return ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); };
+const fwinTxt = s => { const t = hm => hm >= '23:55' ? '12 بالليل' : h12(hm); return 'من ' + t(FWIN(s).from) + ' لـ ' + t(FWIN(s).to); };
 function dueAlerts(d) {
   const now = nowHM(), out = [];
   { const dw = new Date().getDay(); if (!weekQuizDone(d) && (dw === 3 || dw === 4)) out.push({ quiz: 1, k: 'quizw', txt: `🎓 اختبار الأسبوع لسه ماتعملش — آخر ميعاد ${dw === 4 ? 'النهارده' : 'بكره'} (الخميس)` }); }
@@ -393,8 +397,12 @@ function dueAlerts(d) {
   });
   const pb = d.settings.photo_by || '12:00';
   if (now >= pb) {
-    const miss = PHOTO_UNITS(d).filter(u => !(d.photos || []).some(x => x.unit === u.id));
-    if (miss.length) out.push({ k: 'p', photo: 1, unit: miss[0].id, txt: `📷 صور النهارده ناقصة (الميعاد ${h12(pb)}): ${miss.map(u => u.name).join('، ')}` });
+    const miss = SECTIONS.filter(u => !(d.photos || []).some(x => x.unit === u.id));
+    if (miss.length) out.push({ k: 'p', photo: 1, unit: miss[0].id, txt: `📷 صور الأقسام ناقصة (الميعاد ${h12(pb)}): ${miss.map(u => u.name).join('، ')}` });
+  }
+  if (now >= FWIN(d.settings).from && now <= FWIN(d.settings).to) {
+    const miss = d.units.filter(u => !(d.photos || []).some(x => x.unit === u.id));
+    if (miss.length) out.push({ k: 'pf', photo: 1, unit: miss[0].id, txt: `📷 وقت تصوير التلاجات (${fwinTxt(d.settings)}): ${miss.map(u => u.name).join('، ')}` });
   }
   return out;
 }
@@ -450,11 +458,11 @@ function lazyImgs(root) { (root || document).querySelectorAll('img[data-f]:not([
 function photosDay() {
   const d = S.d, ph = d.photos || [];
   modal(`<div class="hd"><h3>📷 صور اليوم</h3><button class="x" aria-label="إغلاق">×</button></div>
-    <p class="hint">صوّر <b>كل قسم</b> (السخن، الجارد مانجيه، التجهيزات، الشيلف)، وكل تلاجة وفريزر <b>من جوه وبابها مفتوح</b>. آخر ميعاد ${esc(h12(d.settings.photo_by || '12:00'))}.</p>
+    <p class="hint">صوّر <b>كل قسم</b> (السخن، الجارد مانجيه، التجهيزات، الشيلف)، وكل تلاجة وفريزر <b>من جوه وبابها مفتوح</b>. آخر ميعاد للأقسام ${esc(h12(d.settings.photo_by || '12:00'))}، والتلاجات والفريزرات بتتصوّر <b>${esc(fwinTxt(d.settings))}</b>.</p>
     <div class="list">${PHOTO_UNITS(d).map((u, i) => { const mine = ph.filter(x => x.unit === u.id); return `${i === 0 ? '<div class="rgh">أقسام المطبخ</div>' : i === SECTIONS.length ? '<div class="rgh">التلاجات والفريزرات</div>' : ''}<div class="li"><b class="grow">${u.ic ? u.ic + ' ' : ''}${esc(u.name)}</b>${mine.length ? `<span class="pill k">✓ ${mine.length} صورة · ${esc(mine[mine.length - 1].by)}</span>` : '<span class="pill r">لسه</span>'}<button class="btn" data-ph="${esc(u.id)}">📷 صوّر</button></div>`; }).join('')}</div>
     ${camInput('phin')}<div id="am" hidden></div>`);
   let cur = '';
-  $('#sheet').querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { cur = b.dataset.ph; $('#phin').click(); });
+  $('#sheet').querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { if (!/^sec_/.test(b.dataset.ph) && !inFWin(d.settings)) return toast('تصوير التلاجات ' + fwinTxt(d.settings)); cur = b.dataset.ph; $('#phin').click(); });
   $('#phin').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try { const b64 = await shrinkImg(f, 1100, 0.6), m = await photoMeta(b64, f); doOp('photo', Object.assign({ id: 'P' + rid(), unit: cur, b64 }, m), 'الصورة اتبعتت ✔'); setTimeout(photosDay, 50); }
@@ -1259,10 +1267,10 @@ function photosTab() {
   const X = AB(), all = (A.d.photos || []).filter(p => p.branch === A.br), t = A.d.today;
   const days = [...new Set([t].concat(all.map(p => p.date)))].sort().reverse().slice(0, 8); A.pd = A.pd && days.includes(A.pd) ? A.pd : t;
   const day = all.filter(p => p.date === A.pd), units = SECTIONS.concat(X.units.map(u => ({ id: u.id, name: u.name })));
-  const late = A.pd < t || A.d.nowHM >= (A.d.settings.photo_by || '12:00');
+  const lateS = A.pd < t || A.d.nowHM >= (A.d.settings.photo_by || '12:00'), lateF = A.pd < t || A.d.nowHM > FWIN(A.d.settings).to;
   $('#tab').innerHTML = warnsHTML() + `<div class="brs">${days.map(d => `<button data-pd="${d}" class="${d === A.pd ? 'on' : ''}">${d === t ? 'النهارده' : dmy(d)}</button>`).join('')}</div>
     <div class="grid">${units.map(u => { const ps = day.filter(p => p.unit === u.id);
-      return `<div class="gcell ${ps.length ? '' : late ? 'miss' : ''}"><b>${esc(u.name)}</b>${ps.length ? ps.map(p => `<button class="gimg" data-img="${esc(p.file)}" data-t="${esc(u.name + ' · ' + p.by + ' · ' + h12(p.at.slice(11)))}"><img data-f="${esc(p.file)}" alt=""><small>${esc(p.by)} · ${esc(h12(p.at.slice(11)))}</small></button>`).join('') : `<div class="empty">${late ? '⚠ ماتصوّرتش' : 'لسه'}</div>`}</div>`; }).join('')}</div>`;
+      return `<div class="gcell ${ps.length ? '' : (/^sec_/.test(u.id) ? lateS : lateF) ? 'miss' : ''}"><b>${esc(u.name)}</b>${ps.length ? ps.map(p => `<button class="gimg" data-img="${esc(p.file)}" data-t="${esc(u.name + ' · ' + p.by + ' · ' + h12(p.at.slice(11)))}"><img data-f="${esc(p.file)}" alt=""><small>${esc(p.by)} · ${esc(h12(p.at.slice(11)))}</small></button>`).join('') : `<div class="empty">${late ? '⚠ ماتصوّرتش' : 'لسه'}</div>`}</div>`; }).join('')}</div>`;
   $('#tab').querySelectorAll('[data-pd]').forEach(b => b.onclick = () => { A.pd = b.dataset.pd; photosTab(); });
   $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, b.dataset.t));
   lazyImgs($('#tab'));
@@ -1281,7 +1289,8 @@ function quizTab() {
 }
 function adminAlerts() {
   const X = AB(), d = A.d, t = d.today, pb = d.settings.photo_by || '12:00', out = [];
-  if (d.nowHM >= pb) { const ph = (d.photos || []).filter(p => p.branch === A.br && p.date === t); const miss = SECTIONS.concat(X.units).filter(u => !ph.some(p => p.unit === u.id)); if (miss.length) out.push(['photos', `📷 صور النهارده ناقصة: ${miss.map(u => u.name).join('، ')}`]); }
+  if (d.nowHM >= pb) { const ph = (d.photos || []).filter(p => p.branch === A.br && p.date === t); const miss = SECTIONS.filter(u => !ph.some(p => p.unit === u.id)); if (miss.length) out.push(['photos', `📷 صور الأقسام النهارده ناقصة: ${miss.map(u => u.name).join('، ')}`]); }
+  { const y = addD(t, -1), ph = (d.photos || []).filter(p => p.branch === A.br && p.date === y); const miss = X.units.filter(u => !ph.some(p => p.unit === u.id)); if (miss.length && (d.photos || []).some(p => p.date <= y)) out.push(['photos', `📷 تلاجات ماتصوّرتش امبارح بالليل: ${miss.map(u => u.name).join('، ')}`]); }
   { const wt = (d.warns || []).filter(w => w.branch === A.br && w.date === t); if (wt.length) out.push(['photos', `⚠ ${wt.length} إنذار صور النهارده: ${[...new Set(wt.map(w => w.name))].join('، ')}`]); }
   const po = new Set((d.orders || []).filter(o => o.branch === A.br && o.status === 'مستني موافقة').map(o => o.id)).size; if (po) out.push(['ord', `🥬 ${po} طلبية خضار مستنية موافقتك`]);
   const rj = (d.recv || []).filter(r => r.branch === A.br && r.date === t && (r.result === 'مرفوض' || r.brandOk === 'لا'));
@@ -1605,7 +1614,7 @@ function dashTab() {
   const outR = X.temps.filter(x => x.ok === 'لا');
   const place = b => { const s = X.slots.find(x => x.id === b.slot); return s ? s.full : b.slotName + ' (اتشالت)'; };
   const bl = (arr, empty, extra) => arr.length ? `<div class="list">${arr.map(b => `<button class="li kli" data-bid="${esc(b.id)}"><b class="grow">${esc(b.item)}</b><span>${esc(b.qty)} ${esc(b.uom)}</span>${extra ? extra(b) : `<span class="pill ${status(b, t)}">${leftTxt(b, t)}</span>`}<div class="s">${esc(place(b))} · سجّله ${esc(b.by)}</div></button>`).join('')}</div>` : `<div class="list"><div class="empty">${empty}</div></div>`;
-  const ph = (d.photos || []).filter(p => p.branch === A.br && p.date === t), noPh = d.nowHM >= (d.settings.photo_by || '12:00') ? SECTIONS.concat(X.units).filter(u => !ph.some(p => p.unit === u.id)) : [];
+  const ph = (d.photos || []).filter(p => p.branch === A.br && p.date === t), noPh = d.nowHM >= (d.settings.photo_by || '12:00') ? SECTIONS.filter(u => !ph.some(p => p.unit === u.id)) : [];
   const rcv = (d.recv || []).filter(r => r.branch === A.br && r.date === t), rcvBad = rcv.filter(r => r.result === 'مرفوض' || r.brandOk === 'لا');
   const outT = tt.filter(x => x.ok === 'لا');
   const bRow = b => ({ t: b.item, v: b.qty + ' ' + b.uom, s: place(b) + ' · ' + b.by, pill: homeOf(X.slots, b.item, b.slot).length ? ['w', 'غير مكانه'] : [status(b, t), leftTxt(b, t)], b });
