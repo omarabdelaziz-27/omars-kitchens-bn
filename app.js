@@ -31,7 +31,7 @@ const modal = html => { const was = $('#modal').classList.contains('on'); $('#sh
 /* حماية الريسبيهات: منع النسخ والحفظ، علامة مائية باسم الشيف، وتضبيب الشاشة لما البرنامج يسيب الواجهة */
 function secureRecipes(rec) {
   const m = $('#modal'); m.classList.add('secure'); SECREC = rec || 'قايمة الريسبيهات'; flushSec();
-  const who = (S.d && S.d.me ? S.d.me.name + ' · ' + S.user : (typeof A !== 'undefined' && A.tok ? 'Executive Chef' : '')) + ' · ' + new Date().toLocaleDateString('en-GB');
+  const who = 'Omar Abd El-Aziz – Executive Chef';
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='170'><text x='150' y='95' text-anchor='middle' transform='rotate(-25 150 85)' font-family='Arial' font-size='15' fill='rgba(46,59,42,0.13)'>${esc(who)}</text></svg>`;
   $('#sheet').style.setProperty('--wm', `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`);
 }
@@ -918,17 +918,21 @@ function schedDraw() {
   el.innerHTML = `<div class="row" style="align-items:end;gap:6px"><div class="grow"><label>الأسبوع</label><select id="sjw" ${editing ? 'disabled' : ''}>${[-7, 0, 7, 14].map(n => addD(SJ.weekStart, n)).map(x => `<option value="${x}" ${x === w ? 'selected' : ''}>${dmy(x).slice(0, 5)} ← ${dmy(addD(x, 6)).slice(0, 5)}${x === SJ.weekStart ? ' (الأسبوع ده)' : ''}</option>`).join('')}</select></div>
     ${SJ.canEdit && !editing && w >= addD(SJ.weekStart, -7) ? '<button class="btn" id="sje" style="flex:0 0 auto">✏️ عدّل</button>' : ''}</div>
     ${pend.length ? `<h4 class="rh">🔁 طلبات نقل مستنية موافقتك</h4><div class="list">${pend.map(r => `<div class="li"><b class="grow">${esc(r.name)} ← ${esc(SJ.bn[r.atBranch])}</b><span>${DAYS[(new Date(r.date + 'T12:00:00Z').getUTCDay() + 1) % 7]} ${dmy(r.date).slice(0, 5)}</span><div class="row" style="gap:6px;width:100%;margin-top:6px"><button class="mini" data-mv="${esc(r.user)}|${r.date}|1">✔ موافق</button><button class="mini" data-mv="${esc(r.user)}|${r.date}|0">✖ رفض</button></div></div>`).join('')}</div>` : ''}
+    ${SJ.admin && (SJ.rmPend || []).length ? `<h4 class="rh">🗑 طلبات شيل من الجدول مستنية موافقتك</h4><div class="list">${SJ.rmPend.map(r => `<div class="li"><b class="grow">${esc(r.name)}</b><span>طلبه ${esc(r.by)}</span><div class="row" style="gap:6px;width:100%;margin-top:6px"><button class="mini" data-rm="${esc(r.id)}|ok">✔ شيله</button><button class="mini" data-rm="${esc(r.id)}|no">✖ ارفض</button></div></div>`).join('')}</div>` : ''}
     <div class="shl">${[...new Set(SJ.shifts)].map(s => `<span class="sd ${shCls(s)}">${esc(s)}</span>`).join('')}<span class="sd off">إجازة</span></div>
     ${editing ? '<p class="hint">دوس على اسم أي حد تحدد البوزيشن بتاعه، وعلى أي خانة تختار: شيفت، إجازة، أو نقل لفرع تاني (النقل بيروح للشيف التنفيذي يوافق).</p><button class="btn o w" id="sjadd" style="margin-bottom:8px">+ ضيف حد من غير حساب (زي الاستيوارد)</button>' : ''}
     <div class="scroll"><table class="sch"><tr><th>الشيف</th><th>البوزيشن</th>${dd.map((x, i) => `<th class="${x === t ? 'td' : ''}">${DAYS[i]}<br><small>${dmy(x).slice(0, 5)}</small></th>`).join('')}</tr>
-    ${(editing ? SJ.edit.users : SJ.users).filter(u => !u.remove).slice().sort((x, y) => posRank(x.pos) - posRank(y.pos)).map(u => `<tr><td>${editing ? `<button class="nmb" data-nm="${esc(u.user)}">` : ''}${esc(u.name)}${u.staff ? '<small class="ns">من غير حساب</small>' : ''}${editing ? '</button>' : ''}</td><td class="pc">${editing ? `<button class="nmb" data-nm="${esc(u.user)}">` : ''}${u.pos ? `<span class="pos ${posCls(u.pos)}">${esc(posAr(u.pos))}<small>${esc(posEn(u.pos))}</small></span>` : `<span class="pos p0">${editing ? '+ حدد' : '—'}</span>`}${editing ? '</button>' : ''}</td>${dd.map(x => `<td class="${x === t ? 'td' : ''}">${editing ? `<button class="sdb" data-u="${esc(u.user)}" data-d="${x}">${schedCell((M[u.user] || {})[x])}</button>` : schedCell((M[u.user] || {})[x])}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="9">مفيش شيفات</td></tr>'}
+    ${(editing ? SJ.edit.users : SJ.users).filter(u => !u.remove).slice().sort((x, y) => posRank(x.pos) - posRank(y.pos)).map(u => `<tr><td>${editing ? `<button class="nmb" data-nm="${esc(u.user)}">` : ''}${esc(u.name)}${u.staff ? '<small class="ns">من غير حساب</small>' : ''}${u.rmReq || (SJ.rmPend || []).some(r => r.user === u.user) ? '<small class="rmq">⏳ مستني موافقة الشيل</small>' : ''}${editing ? '</button>' : ''}</td><td class="pc">${editing ? `<button class="nmb" data-nm="${esc(u.user)}">` : ''}${u.pos ? `<span class="pos ${posCls(u.pos)}">${esc(posAr(u.pos))}<small>${esc(posEn(u.pos))}</small></span>` : `<span class="pos p0">${editing ? '+ حدد' : '—'}</span>`}${editing ? '</button>' : ''}</td>${dd.map(x => `<td class="${x === t ? 'td' : ''}">${editing ? `<button class="sdb" data-u="${esc(u.user)}" data-d="${x}">${schedCell((M[u.user] || {})[x])}</button>` : schedCell((M[u.user] || {})[x])}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="9">مفيش شيفات</td></tr>'}
     ${inn.length ? `<tr><th colspan="9" style="text-align:start">جايين من فرع تاني</th></tr>` + [...new Set(inn.map(r => r.user))].map(us => { const R = inn.filter(r => r.user === us); return `<tr><td>${esc(R[0].name)}<br><small>${esc(SJ.bn[R[0].branch])}</small></td><td></td>${dd.map(x => { const c = R.find(r => r.date === x); return `<td>${c ? `<span class="sd in ${shCls(c.shift)}">${esc(shortSh(c.shift) || 'شغال')}</span>` : ''}</td>`; }).join('')}</tr>`; }).join('') : ''}</table></div>
+    ${SJ.admin && (SJ.removed || []).length && !editing ? `<details class="rmd"><summary>اللي اتشالوا من الجدول (${SJ.removed.length})</summary><div class="list">${SJ.removed.map(r => `<div class="li"><b class="grow">${esc(r.name)}</b><small>${esc(r.by)} · ${esc(dmy(String(r.decidedAt).slice(0, 10)))}</small><button class="mini" data-rm="${esc(r.id)}|back">↩ رجّعه</button></div>`).join('')}</div></details>` : ''}
     <div id="sjm" hidden></div>
     ${editing ? `<div class="row" style="margin-top:10px"><button class="btn" id="sjs">حفظ الجدول</button><button class="btn o" id="sjc">إلغاء</button></div>` : ''}`;
   const q = s => el.querySelector(s);
   q('#sjw').onchange = e => { SJ.week = e.target.value; schedDraw(); };
   if (q('#sje')) q('#sje').onclick = () => { const { M } = schedCells(w), C = {}; Object.keys(M).forEach(u => { C[u] = {}; Object.keys(M[u]).forEach(d => C[u][d] = Object.assign({}, M[u][d])); });
     SJ.users.forEach(u => { C[u.user] = C[u.user] || {}; dd.forEach(x => { if (!C[u.user][x]) C[u.user][x] = { off: 'شغال', shift: SJ.shifts[0] || '' }; }); }); SJ.edit = { week: w, M: C, users: SJ.users.map(u => Object.assign({}, u)), n: 0 }; schedDraw(); };
+  el.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { const [id, op] = b.dataset.rm.split('|'); b.disabled = true;
+    try { await call('schedRm', { atoken: A.tok, id, op }); toast(op === 'ok' ? 'اتشال من الجدول ✔' : op === 'no' ? 'اترفض' : 'رجع للجدول ✔'); schedOpen(el, SJ.auth, SJ.branch, SJ.onBack); } catch (m) { b.disabled = false; errBox('sjm', m); } });
   el.querySelectorAll('[data-mv]').forEach(b => b.onclick = async () => { const [u, d, ok] = b.dataset.mv.split('|'); b.disabled = true;
     try { await call('schedMove', { atoken: A.tok, user: u, date: d, ok: ok === '1' }); toast(ok === '1' ? 'اتوافق ✔' : 'اترفض'); schedOpen(el, SJ.auth, SJ.branch, SJ.onBack); } catch (m) { b.disabled = false; errBox('sjm', m); } });
   if (!editing) return;
@@ -937,9 +941,9 @@ function schedDraw() {
   q('#sjadd').onclick = () => { const u = { user: 'new_' + (++SJ.edit.n), name: '', pos: 'steward', staff: true, isNew: true }; posPick(u, true); };
   q('#sjc').onclick = () => { SJ.edit = null; schedDraw(); };
   q('#sjs').onclick = async () => { const b = q('#sjs'); b.disabled = true; b.textContent = '⏳ بيحفظ…';
-    const people = SJ.edit.users.map(u => ({ user: u.user, name: u.name, pos: u.pos, remove: !!u.remove }));
+    const people = SJ.edit.users.map(u => ({ user: u.user, name: u.name, pos: u.pos, remove: !!(u.remove || u.rmReq) }));
     const rows = SJ.edit.users.filter(u => !u.remove).map(u => ({ user: u.user, days: Object.fromEntries(Object.entries(SJ.edit.M[u.user] || {}).map(([d, c]) => [d, { t: c.off === 'إجازة' ? 'off' : c.off === 'نقل' ? 'move' : 'work', shift: c.shift, to: c.atBranch }])) }));
-    try { const r = await call('schedSet', Object.assign({ branch: SJ.branch, week: w, rows, people }, SJ.auth)); toast(r.moves ? 'الجدول اتحفظ ✔ — النقل مستني موافقة الشيف التنفيذي' : 'الجدول اتحفظ ✔'); SJ.edit = null; schedOpen(el, SJ.auth, SJ.branch, SJ.onBack); }
+    try { const r = await call('schedSet', Object.assign({ branch: SJ.branch, week: w, rows, people }, SJ.auth)); toast(r.moves || r.rmReq ? 'الجدول اتحفظ ✔ — ' + (r.rmReq ? 'الشيل' : 'النقل') + ' مستني موافقة الشيف التنفيذي' : 'الجدول اتحفظ ✔'); SJ.edit = null; schedOpen(el, SJ.auth, SJ.branch, SJ.onBack); }
     catch (m) { b.disabled = false; b.textContent = 'حفظ الجدول'; errBox('sjm', m); } };
 }
 function posPick(u, isNew) {
@@ -947,13 +951,13 @@ function posPick(u, isNew) {
   box.innerHTML = `<div class="pk"><b>${isNew ? 'حد جديد من غير حساب' : esc(u.name)}</b>
     ${u.staff ? `<label>الاسم</label><input id="pkn" value="${esc(u.name)}" maxlength="40" placeholder="اسمه">` : ''}
     <label>البوزيشن</label><div class="posl">${SJ.positions.map(p => `<button data-p="${p[0]}" class="${posCls(p[0])} ${u.pos === p[0] ? 'on' : ''}"><b>${p[1]}</b><small>${p[2]}</small></button>`).join('')}</div>
-    <div class="row" style="margin-top:10px"><button class="btn" id="pkok">تمام</button>${u.staff && !isNew ? '<button class="btn r" id="pkrm">شيله من الجدول</button>' : ''}</div></div>`;
+    <div class="row" style="margin-top:10px"><button class="btn" id="pkok">تمام</button>${!isNew && !u.rmReq && !(SJ.rmPend || []).some(r => r.user === u.user) ? `<button class="btn r" id="pkrm">${SJ.admin ? 'شيله من الجدول' : 'اطلب شيله من الجدول'}</button>` : ''}</div>${!isNew && !SJ.admin ? '<p class="hint" style="margin:6px 0 0">الشيل من الجدول بيروح للشيف التنفيذي يوافق عليه.</p>' : ''}<div></div></div>`;
   document.body.appendChild(box); let pos = u.pos;
   box.querySelectorAll('[data-p]').forEach(x => x.onclick = () => { pos = x.dataset.p; box.querySelectorAll('[data-p]').forEach(y => y.classList.toggle('on', y === x)); });
   box.onclick = e => { if (e.target === box) box.remove(); };
   box.querySelector('#pkok').onclick = () => { if (u.staff) { const n = box.querySelector('#pkn').value.trim(); if (n.length < 2) return toast('اكتب الاسم'); u.name = n; }
     u.pos = pos; if (isNew) { SJ.edit.users.push(u); const w = SJ.edit.week; SJ.edit.M[u.user] = {}; [0, 1, 2, 3, 4, 5, 6].forEach(i => SJ.edit.M[u.user][addD(w, i)] = { off: 'شغال', shift: SJ.shifts[0] || '' }); } box.remove(); schedDraw(); };
-  const rm = box.querySelector('#pkrm'); if (rm) rm.onclick = () => { u.remove = true; box.remove(); schedDraw(); };
+  const rm = box.querySelector('#pkrm'); if (rm) rm.onclick = () => { if (!confirm('متأكد إنك عاوز تشيل ' + u.name + ' من الجدول؟')) return; if (SJ.admin) u.remove = true; else u.rmReq = true; box.remove(); schedDraw(); };
 }
 function schedPick(u, d) {
   const c = SJ.edit.M[u][d], nm = (SJ.edit.users.find(x => x.user === u) || {}).name, others = Object.keys(SJ.bn).filter(b => b !== SJ.branch);
