@@ -213,7 +213,7 @@ function homeApps(d) {
   const qz = weekQuizDone(d) ? 0 : 1;
   const apN = d.approver ? new Set((d.orders || []).filter(o => o.status === 'مستني موافقة').map(o => o.id)).size : 0;
   const dryN = dryNear(d).length;
-  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['shtb', 'sheet', 'تصوير الشيتات', 'c8', 0], ['dryb', 'can', 'المعلبات والدراي', 'c5', dryN], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c7', 0], ['schb', 'cal', 'جدول الأسبوع', 'c3', 0], ['lcb', 'ok', 'Line Check', 'c6', lcPend(d).length]].concat(d.approver && (d.invi || []).length ? [['invb', 'clip', 'الجرد اليومي', 'c1', (d.inv || []).some(x => x.date === d.today) ? 0 : '!']] : []);
+  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['shtb', 'sheet', 'تصوير الشيتات', 'c8', 0], ['dryb', 'can', 'المعلبات والدراي', 'c5', dryN], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c7', 0], ['schb', 'cal', 'جدول الأسبوع', 'c3', 0], ['lcb', 'ok', 'Line Check', 'c6', lcPend(d).length]].concat(d.approver && (d.invi || []).length ? [['invb', 'clip', 'الجرد', 'c1', (d.inv || []).some(x => x.date === d.today) ? 0 : '!']] : []);
   return A.map(([id, ic, t, c, b]) => `<button class="app" id="${id}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${t}</span></button>`).join('');
 }
 function homeView(note) {
@@ -995,30 +995,32 @@ function lcParForm(it, auth, done, back) {
 
 /* الجرد اليومي: مدير المطبخ والشيف عمر */
 const INV = { date: '', v: {}, u: {}, tab: 'cnt' };
+const MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const monTxt = ym => MON[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4);
 function invPanel(o) {
   // o: { el|modal, items, inv, today, units, auth, reload, title }
-  INV.date = INV.date || o.today;
-  const rows = o.inv.slice().sort((a, b) => a.date < b.date ? -1 : 1);
-  const prevOf = it => { const L = rows.filter(x => x.item === it.item && x.date < INV.date); return L[L.length - 1]; };
-  const curOf = it => rows.find(x => x.item === it.item && x.date === INV.date);
+  const M = INV.tab === 'mon'; INV.date = M ? o.today : (INV.date || o.today);
+  const rows = o.inv.filter(x => (x.kind === 'شهري') === M).sort((a, b) => a.date < b.date ? -1 : 1), ym = o.today.slice(0, 7);
+  const prevOf = it => { const L = rows.filter(x => x.item === it.item && (M ? x.date.slice(0, 7) < ym : x.date < INV.date)); return L[L.length - 1]; };
+  const curOf = it => { const L = rows.filter(x => x.item === it.item && (M ? x.date.slice(0, 7) === ym : x.date === INV.date)); return L[L.length - 1]; };
   const q = it => INV.v[it.item] != null ? INV.v[it.item] : ((curOf(it) || {}).qty || '');
   const un = it => INV.u[it.item] || (curOf(it) || {}).unit || it.unit;
   const diff = it => { const p = prevOf(it), v = q(it); if (!p || v === '' || p.unit !== un(it)) return ''; return Math.round((num(v) - num(p.qty)) * 1000) / 1000; };
-  const days = [...new Set(rows.map(x => x.date))].sort().slice(-7);
-  const seg = `<div class="seg"><button data-it="cnt" class="${INV.tab === 'cnt' ? 'on' : ''}">الجرد</button><button data-it="his" class="${INV.tab === 'his' ? 'on' : ''}">آخر 7 أيام</button></div>`;
-  const body = INV.tab === 'his' ? seg + (days.length ? `<div class="hscroll"><table class="rt invh"><tr><th>الصنف</th>${days.map(x => `<th>${esc(dmy(x))}</th>`).join('')}</tr>${o.items.map(it => `<tr><td>${esc(it.item)}</td>${days.map((x, i) => { const r = rows.find(y => y.item === it.item && y.date === x), p = i ? rows.find(y => y.item === it.item && y.date === days[i - 1]) : null, dd = r && p && r.unit === p.unit ? num(r.qty) - num(p.qty) : null;
+  const days = [...new Set(o.inv.filter(x => x.kind !== 'شهري').map(x => x.date))].sort().slice(-7);
+  const seg = `<div class="seg"><button data-it="cnt" class="${INV.tab === 'cnt' ? 'on' : ''}">الجرد اليومي</button><button data-it="mon" class="${M ? 'on' : ''}">الجرد الشهري</button><button data-it="his" class="${INV.tab === 'his' ? 'on' : ''}">آخر 7 أيام</button></div>`;
+  const body = INV.tab === 'his' ? seg + (days.length ? `<div class="hscroll"><table class="rt invh"><tr><th>الصنف</th>${days.map(x => `<th>${esc(dmy(x))}</th>`).join('')}</tr>${o.items.map(it => `<tr><td>${esc(it.item)}</td>${days.map((x, i) => { const DR = o.inv.filter(y => y.kind !== 'شهري'), r = DR.find(y => y.item === it.item && y.date === x), p = i ? DR.find(y => y.item === it.item && y.date === days[i - 1]) : null, dd = r && p && r.unit === p.unit ? num(r.qty) - num(p.qty) : null;
       return `<td>${r ? esc(fmtN(r.qty)) + `<small>${esc(r.unit)}</small>` + (dd != null ? `<small class="${dd < 0 ? 'neg' : ''}">${dd > 0 ? '+' : ''}${esc(fmtN(dd))}</small>` : '') : '—'}</td>`; }).join('')}</tr>`).join('')}</table></div>` : '<div class="empty">لسه مفيش جرد متسجل</div>')
-    : seg + `<div class="row"><div class="grow"><label>تاريخ الجرد</label><input type="date" id="ivd" value="${esc(INV.date)}" max="${esc(o.today)}"></div></div>
-    <table class="rt lct"><tr><th>الصنف</th><th>آخر جرد</th><th>دلوقتي</th><th>الفرق</th></tr>
-    ${o.items.map(it => { const p = prevOf(it), dd = diff(it); return `<tr><td>${esc(it.item)}</td><td>${p ? esc(fmtN(p.qty)) + `<br><small>${esc(p.unit)} · ${esc(dmy(p.date))}</small>` : '—'}</td>
+    : seg + (M ? `<p class="hint">جرد شهر <b>${esc(monTxt(ym))}</b> — بيتقارن بآخر جرد شهري قبله. لو حفظت تاني في نفس الشهر هيتسجل مكانه.</p>` : `<div class="row"><div class="grow"><label>تاريخ الجرد</label><input type="date" id="ivd" value="${esc(INV.date)}" max="${esc(o.today)}"></div></div>`) + `
+    <table class="rt lct"><tr><th>الصنف</th><th>${M ? 'الشهر اللي فات' : 'آخر جرد'}</th><th>دلوقتي</th><th>الفرق</th></tr>
+    ${o.items.map(it => { const p = prevOf(it), dd = diff(it); return `<tr><td>${esc(it.item)}</td><td>${p ? esc(fmtN(p.qty)) + `<br><small>${esc(p.unit)} · ${esc(M ? monTxt(p.date.slice(0, 7)) : dmy(p.date))}</small>` : '—'}</td>
       <td><input class="ivq" data-iv="${esc(it.item)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(q(it))}"><select class="ivu" data-iu="${esc(it.item)}">${o.units.map(x => `<option ${x === un(it) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
       <td class="ivd ${dd !== '' && dd < 0 ? 'neg' : ''}">${dd === '' ? '—' : (dd > 0 ? '+' : '') + esc(fmtN(dd))}</td></tr>`; }).join('')}</table>
-    <div id="am" hidden></div><button class="btn w" id="ivgo" style="margin-top:10px">حفظ الجرد (${o.items.length} صنف)</button>`;
+    <div id="am" hidden></div><button class="btn w" id="ivgo" style="margin-top:10px">حفظ الجرد ${M ? 'الشهري' : 'اليومي'} (${o.items.length} صنف)</button>`;
   if (o.el) o.el.innerHTML = body; else modal(`<div class="hd"><h3>📋 ${esc(o.title)}</h3><button class="x" aria-label="إغلاق">×</button></div>` + body);
   const R = o.el || $('#sheet'), keep = () => { R.querySelectorAll('.ivq').forEach(i => INV.v[i.dataset.iv] = i.value); R.querySelectorAll('.ivu').forEach(s => INV.u[s.dataset.iu] = s.value); };
-  R.querySelectorAll('[data-it]').forEach(b => b.onclick = () => { if (INV.tab === 'cnt') keep(); INV.tab = b.dataset.it; invPanel(o); });
+  R.querySelectorAll('[data-it]').forEach(b => b.onclick = () => { if (b.dataset.it === INV.tab) return; INV.v = {}; INV.u = {}; INV.tab = b.dataset.it; if (INV.tab === 'cnt') INV.date = ''; invPanel(o); });
   if (INV.tab === 'his') return;
-  const dEl = R.querySelector('#ivd'); dEl.onchange = () => { INV.date = dEl.value || o.today; INV.v = {}; INV.u = {}; invPanel(o); };
+  const dEl = R.querySelector('#ivd'); if (dEl) dEl.onchange = () => { INV.date = dEl.value || o.today; INV.v = {}; INV.u = {}; invPanel(o); };
   const upd = it => { const tr = R.querySelector(`[data-iv="${CSS.escape(it.item)}"]`).closest('tr'), td = tr.querySelector('.ivd'), dd = diff(it); td.textContent = dd === '' ? '—' : (dd > 0 ? '+' : '') + fmtN(dd); td.classList.toggle('neg', dd !== '' && dd < 0); };
   R.querySelectorAll('.ivq').forEach(i => i.oninput = () => { INV.v[i.dataset.iv] = i.value; upd(o.items.find(x => x.item === i.dataset.iv)); });
   R.querySelectorAll('.ivu').forEach(s => s.onchange = () => { INV.u[s.dataset.iu] = s.value; upd(o.items.find(x => x.item === s.dataset.iu)); });
@@ -1027,11 +1029,11 @@ function invPanel(o) {
     if (lines.some(l => !(num(l.qty) >= 0))) return errBox('am', 'فيه رقم مش مظبوط');
     if (!navigator.onLine) return errBox('am', 'الحفظ محتاج نت');
     const b = R.querySelector('#ivgo'); b.disabled = true; b.textContent = '⏳ بيحفظ…';
-    try { const r = await call('invSave', Object.assign({ date: INV.date, lines }, o.auth)); INV.v = {}; INV.u = {}; toast('اتحفظ الجرد ✔' + (r.alerts && r.alerts.length ? ' — فيه ' + r.alerts.length + ' صنف نقصه أكتر من المعتاد' : '')); await o.reload(); }
+    try { const r = await call('invSave', Object.assign({ date: INV.date, lines, kind: M ? 'm' : 'd' }, o.auth)); INV.v = {}; INV.u = {}; toast('اتحفظ الجرد ✔' + (r.alerts && r.alerts.length ? ' — فيه ' + r.alerts.length + ' صنف نقصه أكتر من المعتاد' : '')); await o.reload(); }
     catch (m) { b.disabled = false; b.textContent = 'حفظ الجرد'; errBox('am', m); } };
 }
 function invStart() { INV.date = ''; INV.v = {}; INV.u = {}; INV.tab = 'cnt'; invChef(); }
-function invChef() { const d = S.d; invPanel({ items: d.invi || [], inv: d.inv || [], today: d.today, units: d.lcUnits || [], auth: { token: S.tok }, title: 'الجرد اليومي · ' + d.me.branchName, reload: async () => { await syncNow(); invChef(); } }); }
+function invChef() { const d = S.d; invPanel({ items: d.invi || [], inv: d.inv || [], today: d.today, units: d.lcUnits || [], auth: { token: S.tok }, title: 'الجرد · ' + d.me.branchName, reload: async () => { await syncNow(); invChef(); } }); }
 
 /* الأدمن */
 function lcTab() {
@@ -1780,7 +1782,7 @@ function adminView() {
   document.body.classList.remove('glassbg');
   const d = A.d, reqs = d.users.filter(u => u.request || u.status === 'pending' || u.status === 'renewal');
   const ordP = (d.orders || []).some(o => o.branch === A.br && o.status === 'مستني موافقة');
-  const tabs = [['dash', 'الداشبورد', 'dash', 'c4', 0], ['map', 'التلاجات', 'fridge', 'c7', 0], ['req', 'الموافقات', 'ok', 'c2', reqs.length], ['users', 'الشيفات', 'users', 'c3', 0], ['recv', 'الاستلام', 'box', 'c1', 0], ['ord', 'الطلبيات', 'leaf', 'c2', ordP ? '⏳' : 0], ['wst', 'الويست', 'trash', 'c6', 0], ['sht', 'التجهيزات والتحويل', 'sheet', 'c8', 0], ['dry', 'المعلبات والدراي', 'can', 'c5', dryNearA().length], ['lc', 'Line Check', 'ok', 'c6', 0], ['inv', 'الجرد اليومي', 'clip', 'c1', (d.inv || []).some(x => x.branch === A.br && x.date === d.today) ? 0 : '!'], ['sched', 'الجدول الأسبوعي', 'cal', 'c3', 0], ['sec', 'محاولات التصوير', 'eye', 'c5', (d.seclog || []).filter(x => x.branch === A.br && String(x.at).slice(0, 10) === d.today).length], ['photos', 'الصور', 'cam', 'c8', 0], ['quiz', 'التدريب', 'cap', 'c4', 0], ['rec', 'الريسبيهات', 'book', 'c5', 0], ['lay', 'التقسيمة', 'grid', 'c7', 0], ['log', 'السجل', 'clock', 'c6', 0]];
+  const tabs = [['dash', 'الداشبورد', 'dash', 'c4', 0], ['map', 'التلاجات', 'fridge', 'c7', 0], ['req', 'الموافقات', 'ok', 'c2', reqs.length], ['users', 'الشيفات', 'users', 'c3', 0], ['recv', 'الاستلام', 'box', 'c1', 0], ['ord', 'الطلبيات', 'leaf', 'c2', ordP ? '⏳' : 0], ['wst', 'الويست', 'trash', 'c6', 0], ['sht', 'التجهيزات والتحويل', 'sheet', 'c8', 0], ['dry', 'المعلبات والدراي', 'can', 'c5', dryNearA().length], ['lc', 'Line Check', 'ok', 'c6', 0], ['inv', 'الجرد', 'clip', 'c1', (d.inv || []).some(x => x.branch === A.br && x.date === d.today) ? 0 : '!'], ['sched', 'الجدول الأسبوعي', 'cal', 'c3', 0], ['sec', 'محاولات التصوير', 'eye', 'c5', (d.seclog || []).filter(x => x.branch === A.br && String(x.at).slice(0, 10) === d.today).length], ['photos', 'الصور', 'cam', 'c8', 0], ['quiz', 'التدريب', 'cap', 'c4', 0], ['rec', 'الريسبيهات', 'book', 'c5', 0], ['lay', 'التقسيمة', 'grid', 'c7', 0], ['log', 'السجل', 'clock', 'c6', 0]];
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
     <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(h12(d.nowHM))} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
