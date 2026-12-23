@@ -448,6 +448,26 @@ function photoMeta(b64, file) {
     im.onerror = () => res({ hash: '', taken: '' }); im.src = 'data:image/jpeg;base64,' + b64; });
 }
 const camInput = id => `<input type="file" id="${id}" accept="image/*" capture="environment" hidden>`;
+/* كاميرا جوه البرنامج: كاميرا الموبايل الخارجية كانت بتقفل البرنامج على بعض الموبايلات، فبنصوّر من جوه */
+const CAM = { s: null };
+function camStop() { try { CAM.s && CAM.s.getTracks().forEach(t => t.stop()); } catch (e) { } CAM.s = null; const o = $('#camov'); if (o) o.remove(); }
+async function camOpen(inp) {
+  const give = f => { camStop(); if (!f) return; try { const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { toast('مش قادر أستخدم الصورة'); } };
+  const gal = () => { const g = document.createElement('input'); g.type = 'file'; g.accept = 'image/*'; g.onchange = () => give(g.files[0]); g.click(); };
+  const ov = document.createElement('div'); ov.id = 'camov';
+  ov.innerHTML = `<video id="camv" autoplay playsinline muted></video><div class="camhint" id="camh">بيفتح الكاميرا…</div>
+    <div class="cambar"><button class="cbx" id="camx" aria-label="إلغاء">✖</button><button class="cshot" id="cams" aria-label="صوّر" disabled></button><button class="cbx" id="camg" aria-label="من الصور">🖼</button></div>`;
+  document.body.appendChild(ov);
+  $('#camx').onclick = () => camStop(); $('#camg').onclick = () => { camStop(); gal(); };
+  try {
+    CAM.s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+    const v = $('#camv'); if (!v) return camStop(); v.srcObject = CAM.s; await v.play().catch(() => { });
+    $('#camh').textContent = 'وجّه الكاميرا على الورقة ودوس الزرار'; $('#cams').disabled = false;
+    $('#cams').onclick = () => { const w = v.videoWidth, h = v.videoHeight; if (!w) return; const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h);
+      c.toBlob(b => give(b ? new File([b], 'cam_' + Date.now() + '.jpg', { type: 'image/jpeg' }) : null), 'image/jpeg', .92); };
+  } catch (e) { camStop(); toast('الكاميرا مش متاحة — اختار الصورة'); gal(); }
+}
+document.addEventListener('click', e => { const t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'file' && t.hasAttribute('capture') && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.DataTransfer) { e.preventDefault(); camOpen(t); } }, true);
 async function showImg(f, title) {
   modal(`<div class="hd"><h3>${esc(title || 'صورة')}</h3><button class="x" aria-label="إغلاق">×</button></div><div id="iv" class="hint">بيحمّل…</div>`);
   try { const u = await recImg(f); $('#iv').outerHTML = `<img class="rimg" src="${u}" alt="">`; } catch (e) { $('#iv').textContent = e === OFFLINE ? 'محتاج نت عشان الصورة تظهر' : 'الصورة مش متاحة'; }
@@ -491,7 +511,7 @@ function orderView(tab) {
     <div class="tabs" style="margin:0 0 10px"><button data-ot="new" class="${tab === 'new' ? 'on' : ''}">طلبية جديدة</button><button data-ot="mine" class="${tab === 'mine' ? 'on' : ''}">طلبياتي${mine.length ? ' (' + mine.length + ')' : ''}</button>${d.approver ? `<button data-ot="appr" class="${tab === 'appr' ? 'on' : ''}">موافقات الفرع${pendN ? ' ⏳' + pendN : ''}</button>` : ''}</div>
     ${tab === 'new' ? `<p class="hint">اكتب الكمية اللي محتاجها قدام كل صنف وسيب الباقي فاضي. الطلبية بتروح لمدير المطبخ أو الشيف عمر يوافق عليها ويبعتها للمورد.</p>
     <input id="oqs" placeholder="دوّر على صنف" autocomplete="off">
-    <div id="oql">${Object.keys(secs).map(sc => { const L = its.filter(i => String(i.section).toUpperCase().includes(sc.slice(0, 4))); return L.length ? `<div class="rgh">${secs[sc]}</div>` + L.map(i => `<div class="oli" data-nm="${esc(norm((i.ar || '') + ' ' + i.name).toLowerCase())}">${i.img ? `<img data-f="${esc(i.img)}" alt="">` : '<span class="noimg"></span>'}<span class="grow"><b>${esc(i.ar || i.name)}</b><small>${esc(i.name)}</small></span><input type="number" inputmode="decimal" min="0" step="0.1" data-oq="${esc(i.id)}" value="${esc(OQ.q[i.id] || '')}" placeholder="—" aria-label="الكمية"><small class="ou">${esc(i.unit || '')}</small><input class="ocm" data-oc="${esc(i.id)}" value="${esc((OQ.c || {})[i.id] || '')}" maxlength="100" placeholder="💬 كومنت على الصنف ده (اختياري) — مثلاً: حجم صغير"></div>`).join('') : ''; }).join('')}</div>
+    <div id="oql">${Object.keys(secs).map(sc => { const L = its.filter(i => String(i.section).toUpperCase().includes(sc.slice(0, 4))); return L.length ? `<div class="rgh">${secs[sc]}</div>` + L.map(i => `<div class="oli" data-nm="${esc(norm((i.ar || '') + ' ' + i.name).toLowerCase())}">${i.img ? `<img data-f="${esc(i.img)}" alt="">` : '<span class="noimg"></span>'}<span class="grow"><b>${esc(i.ar || i.name)}</b><small>${esc(i.name)}</small></span><input type="number" inputmode="decimal" min="0" step="0.1" data-oq="${esc(i.id)}" value="${esc(OQ.q[i.id] || '')}" placeholder="—" aria-label="الكمية"><select class="ou ous" data-ou="${esc(i.id)}" aria-label="الوحدة">${[...new Set([i.unit || 'KG'].concat(OXU))].map(u => `<option ${u === ((OQ.u || {})[i.id] || i.unit || 'KG') ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select><input class="ocm" data-oc="${esc(i.id)}" value="${esc((OQ.c || {})[i.id] || '')}" maxlength="100" placeholder="💬 كومنت على الصنف ده (اختياري) — مثلاً: حجم صغير"></div>`).join('') : ''; }).join('')}</div>
     <div class="rgh">➕ صنف مش في الليستة</div><div id="oxl">${(OQ.x || []).map(x => oxRow(x)).join('')}</div><button class="btn ghost w" id="oxa" style="margin:6px 0 4px">+ ضيف صنف مش موجود</button>
     <label>تاريخ الطلبية</label><input type="date" id="odt" value="${esc(OQ.date || d.today)}" max="${esc(addD(d.today, 7))}">
     <label>ملاحظة للطلبية (اختياري)</label><input id="onote" value="${esc(OQ.note)}" maxlength="200" placeholder="مثلاً: محتاجين الطلبية بدري بكره">
@@ -499,9 +519,17 @@ function orderView(tab) {
     <button class="btn w" id="ogo" style="margin-top:12px">ابعت الطلبية للموافقة <span id="ocnt">${n ? '(' + n + ' صنف)' : ''}</span></button>`
     : tab === 'appr' ? '<div id="oap"></div>' : `<div class="list">${mine.map(L => { const h = L[0], st = OST[h.status] || ['w', h.status]; const sent = L.some(o => o.sentAt);
       return `<div class="card"><div class="top"><b>${dmy(h.date)} · ${esc(h12(h.at.slice(11)))}</b><span class="pill ${st[0]}">${esc(st[1])}</span>${sent ? '<span class="pill k">📲 اتبعتت للمورد</span>' : ''}${h.pending ? '<span class="pill w">لسه متبعتتش (أوفلاين)</span>' : ''}</div><div class="s">${esc(h.by)}</div>
-        <table class="rt">${L.map(o => `<tr class="${o.status === 'اتشال' ? 'bad' : ''}"><td>${esc(o.itemName)}${o.comment ? `<br><small class="tro">💬 ${esc(o.comment)}</small>` : ''}</td><td dir="ltr">${esc(o.qty)} ${esc(o.unit || '')}</td><td>${o.qtyOk !== '' && o.qtyOk != null && String(o.qtyOk) !== String(o.qty) ? `<small class="tro">اتعدّلت لـ ${esc(o.qtyOk)}</small>` : ''}</td></tr>`).join('')}</table>${h.pending ? '' : dateBtn('order', h.id, h.date)}</div>`; }).join('') || '<div class="empty">مفيش طلبيات في آخر أسبوع</div>'}</div>`}`);
+        <table class="rt">${L.map(o => `<tr class="${o.status === 'اتشال' ? 'bad' : ''}"><td>${esc(o.itemName)}${o.comment ? `<br><small class="tro">💬 ${esc(o.comment)}</small>` : ''}</td><td dir="ltr">${esc(o.qty)} ${esc(o.unit || '')}</td><td>${o.qtyOk !== '' && o.qtyOk != null && String(o.qtyOk) !== String(o.qty) ? `<small class="tro">اتعدّلت لـ ${esc(o.qtyOk)}</small>` : ''}</td></tr>`).join('')}</table>${h.pending ? '' : dateBtn('order', h.id, h.date)}${!h.pending && L.some(o => o.status === 'اتوافق') ? (() => { fillSup(L); const sps = [...new Set(L.filter(o => o.status === 'اتوافق').map(o => o.supplier))]; return `<div class="osend" data-oid="${esc(h.id)}">${sps.map(sp => `<div class="row" style="gap:6px;margin-top:8px"><b class="grow" style="align-self:center">${esc(sp)}</b><button class="mini" data-cwa="${esc(sp)}">📲 ابعت للمورد</button><button class="mini" data-cpdf="${esc(sp)}">📄 PDF</button></div>`).join('')}</div>`; })() : h.status === 'مستني موافقة' && !h.pending ? '<p class="hint" style="margin:6px 0 0">⏳ مستنية موافقة مدير المطبخ أو الشيف عمر — بعد الموافقة هتقدر تبعتها للمورد أو تنزلها PDF.</p>' : ''}</div>`; }).join('') || '<div class="empty">مفيش طلبيات في آخر أسبوع</div>'}</div>`}`);
   $('#sheet').querySelectorAll('[data-ot]').forEach(b => b.onclick = () => orderView(b.dataset.ot));
   if (tab === 'mine') bindDates($('#sheet'), { token: S.tok }, async () => { await syncNow(); orderView('mine'); });
+  if (tab === 'mine') { const X = { br: { name: d.me.branchName } }, all = (d.orders || []).slice(); fillSup(all);
+    $('#sheet').querySelectorAll('[data-cpdf]').forEach(b => b.onclick = async () => { const id = b.closest('[data-oid]').dataset.oid; b.disabled = true; try { const r = await orderFile(id, b.dataset.cpdf, X, all); if (r) { if (navigator.canShare && navigator.canShare({ files: [r.file] })) { try { await navigator.share({ files: [r.file], title: r.name }); } catch (e) { saveBlob(r.blob, r.name); } } else saveBlob(r.blob, r.name); toast('ملف الطلبية جاهز ✔'); } } catch (m) { toast(String(m)); } b.disabled = false; });
+    $('#sheet').querySelectorAll('[data-cwa]').forEach(b => b.onclick = async () => { const id = b.closest('[data-oid]').dataset.oid, sp = b.dataset.cwa, L = all.filter(o => o.id === id && o.supplier === sp && o.status === 'اتوافق'); if (!L.length) return;
+      const msg = `طلبية Brown Nose – ${X.br.name}\nالتاريخ: ${dmy(L[0].date)}\n\n` + L.map((o, i) => `${i + 1}- ${o.itemName}: ${o.qtyOk || o.qty} ${o.unit || ''}${o.comment ? ' (' + o.comment + ')' : ''}`).join('\n') + `\n\n${approverLine(L[0].decidedBy)}`;
+      const ph = waNum(((d.sups || []).find(s => s.name === sp) || {}).phone || '');
+      window.open('https://wa.me/' + (ph || '') + '?text=' + encodeURIComponent(msg), '_blank');
+      try { await call('orderSent', { token: S.tok, id, supplier: sp }); } catch (e) { } });
+  }
   if ($('#odt')) $('#odt').onchange = e => OQ.date = e.target.value;
   lazyImgs($('#sheet'));
   if (tab === 'appr') { ordersPanel($('#oap'), { orders: d.orders || [], sups: d.sups, today: d.today, brName: d.me.branchName, auth: { token: S.tok }, reload: async () => { await syncNow(); orderView('appr'); } }); return; }
@@ -515,10 +543,11 @@ function orderView(tab) {
   $('#sheet').querySelectorAll('[data-oq]').forEach(inp => inp.oninput = () => { OQ.q[inp.dataset.oq] = inp.value; inp.closest('.oli').classList.toggle('on', num(inp.value) > 0); cnt(); });
   $('#sheet').querySelectorAll('[data-oq]').forEach(inp => inp.closest('.oli').classList.toggle('on', num(inp.value) > 0));
   $('#sheet').querySelectorAll('[data-oc]').forEach(inp => inp.oninput = () => { OQ.c = OQ.c || {}; OQ.c[inp.dataset.oc] = inp.value; });
+  $('#sheet').querySelectorAll('[data-ou]').forEach(s => s.onchange = () => { OQ.u = OQ.u || {}; OQ.u[s.dataset.ou] = s.value; });
   $('#onote').oninput = e => OQ.note = e.target.value;
   $('#oqs').oninput = e => { const q = norm(e.target.value).toLowerCase(); $('#oql').querySelectorAll('.oli').forEach(r => r.hidden = q && !r.dataset.nm.includes(q)); };
   $('#ogo').onclick = () => {
-    const lines = Object.keys(OQ.q).filter(k => num(OQ.q[k]) > 0).map(k => { const i = its.find(x => x.id === k); return i ? { item: k, qty: num(OQ.q[k]), name: i.name + (i.ar ? ' – ' + i.ar : ''), unit: i.unit, comment: ((OQ.c || {})[k] || '').trim() } : null; }).filter(Boolean);
+    const lines = Object.keys(OQ.q).filter(k => num(OQ.q[k]) > 0).map(k => { const i = its.find(x => x.id === k); return i ? { item: k, qty: num(OQ.q[k]), name: i.name + (i.ar ? ' – ' + i.ar : ''), unit: (OQ.u || {})[k] || i.unit, comment: ((OQ.c || {})[k] || '').trim() } : null; }).filter(Boolean);
     (OQ.x || []).filter(x => String(x.name || '').trim() && num(x.qty) > 0).forEach(x => lines.push({ item: 'X' + x.id, qty: num(x.qty), name: String(x.name).trim(), unit: x.unit || 'كيلو', comment: String(x.comment || '').trim(), custom: 1 }));
     if ((OQ.x || []).some(x => String(x.name || '').trim() && !(num(x.qty) > 0))) return errBox('am', 'اكتب الكمية للصنف الجديد');
     if (!lines.length) return errBox('am', 'اكتب كمية لصنف واحد على الأقل');
@@ -650,9 +679,9 @@ function wasteTab() {
   $('#tab').innerHTML = (top.length ? `<h2>أكتر ويست في آخر 30 يوم</h2><div class="list">${top.map(k => { const [n, u] = k.split('|'); return `<div class="li"><b class="grow">${esc(n)}</b><span class="pill o" dir="ltr">${Math.round(agg[k] * 100) / 100} ${esc(u)}</span></div>`; }).join('')}</div>` : '') +
     `<h2>شيتات الويست</h2>` + (G.length ? G.map(L => { const h = L[0], ed = L.filter(w => w.edited === 'نعم').length;
     return `<div class="card rcv"><div class="top"><b>ويست ${shRange(L)}</b>${ed ? `<span class="pill w">🤖 ${ed} تعديل على القراءة</span>` : ''}</div><div class="s">${esc(h.by)} · اتسجل ${dmy(String(h.at).slice(0, 10))} ${esc(h12(String(h.at).slice(11)))}</div>
-      <table class="rt">${L.map(w => `<tr class="${Number(w.qty) ? '' : 'bad'}"><td>${esc(w.itemName)}<br><small>📅 ${dmy(w.date)} · ${esc(w.reason || '')}</small>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 الشيت: ${esc(w.ocr)}</small>` : w.edited === 'اتضاف بإيد الشيف' ? '<small class="tro">اتضاف بإيد الشيف</small>' : ''}</td><td dir="ltr">${esc(w.qty)} ${esc(w.unit || '')}</td><td>${dateBtn('waste', w.sheet, w.date, w.id)}</td></tr>`).join('')}</table>
+      <table class="rt">${L.map(w => `<tr class="${Number(w.qty) ? '' : 'bad'}"><td>${esc(w.itemName)}<br><small>📅 ${dmy(w.date)} · ${esc(w.reason || '')}</small>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 الشيت: ${esc(w.ocr)}</small>` : w.edited === 'اتضاف بإيد الشيف' ? '<small class="tro">اتضاف بإيد الشيف</small>' : ''}</td>${qtyTd('waste', w.id, w.qty, w.unit, true)}<td>${dateBtn('waste', w.sheet, w.date, w.id)}</td></tr>`).join('')}</table>
       ${h.photo ? `<button class="mini" data-img="${esc(h.photo)}">🧾 صورة الشيت</button>` : ''}</div>`; }).join('') : '<div class="list"><div class="empty">مفيش ويست في آخر 30 يوم</div></div>');
-  bindDates($('#tab'), { atoken: A.tok }, adminLoad);
+  bindDates($('#tab'), { atoken: A.tok }, adminLoad); bindQty($('#tab'), { atoken: A.tok }, adminLoad);
   $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'شيت الويست'));
 }
 function ordersTab() { ordersPanel($('#tab'), { orders: (A.d.orders || []).filter(o => o.branch === A.br), sups: A.d.sups, today: A.d.today, brName: AB().br.name, auth: { atoken: A.tok }, reload: adminLoad }); }
@@ -676,9 +705,9 @@ function wasteView(tab) {
     <button class="btn o w" id="wadd" style="margin-top:8px">+ ضيف صنف بإيدك</button>
     <div id="am" hidden></div>
     <button class="btn w" id="wgo" style="margin-top:12px">حفظ الويست (${WS.lines.length} صنف)</button>`
-    : `<div class="list">${hist.map(L => `<div class="card"><div class="top"><b>${shRange(L)}</b><span class="s">${esc(L[0].by)} · ${esc(h12(String(L[0].at).slice(11)))}</span></div><table class="rt">${L.map(w => `<tr class="${Number(w.qty) ? '' : 'bad'}"><td>${esc(w.itemName)}<br><small>📅 ${dmy(w.date)} · ${esc(w.reason || '')}</small></td><td dir="ltr">${esc(w.qty)} ${esc(w.unit || '')}</td><td>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 ${esc(w.ocr)}</small>` : ''}${dateBtn('waste', w.sheet, w.date, w.id)}</td></tr>`).join('')}</table></div>`).join('') || '<div class="empty">مفيش ويست في آخر أسبوع</div>'}</div>`}`);
+    : `<div class="list">${hist.map(L => `<div class="card"><div class="top"><b>${shRange(L)}</b><span class="s">${esc(L[0].by)} · ${esc(h12(String(L[0].at).slice(11)))}</span></div><table class="rt">${L.map(w => `<tr class="${Number(w.qty) ? '' : 'bad'}"><td>${esc(w.itemName)}<br><small>📅 ${dmy(w.date)} · ${esc(w.reason || '')}</small></td>${qtyTd('waste', w.id, w.qty, w.unit, !!S.d.approver)}<td>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 ${esc(w.ocr)}</small>` : ''}${dateBtn('waste', w.sheet, w.date, w.id)}</td></tr>`).join('')}</table></div>`).join('') || '<div class="empty">مفيش ويست في آخر أسبوع</div>'}</div>`}`);
   $('#sheet').querySelectorAll('[data-wt]').forEach(b => b.onclick = () => wasteView(b.dataset.wt));
-  if (tab !== 'new') return bindDates($('#sheet'), { token: S.tok }, async () => { await syncNow(); wasteView('hist'); });
+  if (tab !== 'new') { bindQty($('#sheet'), { token: S.tok }, async () => { await syncNow(); wasteView('hist'); }); return bindDates($('#sheet'), { token: S.tok }, async () => { await syncNow(); wasteView('hist'); }); }
   $('#wdt').onchange = e => WS.date = e.target.value;
   $('#wcam').onclick = () => $('#wcin').click();
   $('#wcin').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { WS.b64 = await shrinkImg(f, 1800, 0.8); WS.read = false; wasteView(); } catch (m) { errBox('am', m); } };
@@ -742,6 +771,15 @@ function shLineTxt(kind, l) {
 const shMissing = (kind, l) => !l.name || !(num(l.qty) > 0) || (kind === 'prep' && (!l.slot || !l.uom)) || (kind === 'recv' && !SRC[l.source]);
 const SRC = { store: '🏬 المخزن', veg: '🥬 الخضار', purchase: '🛒 مشتريات' };
 const trOpts = sel => { const L = ['المطبخ', 'البار'].concat(((S.d && S.d.branches) || []).filter(b => b.id !== S.d.me.branch).map(b => b.name)); if (sel && L.indexOf(sel) < 0) L.push(sel); return L.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join(''); };
+/* الشيت فيه كذا يوم: الشيف يختار اليوم اللي عاوز يسجله */
+function shDayPick(days) {
+  const all = SH.lines.slice(), box = document.createElement('div'); box.className = 'pick';
+  box.innerHTML = `<div class="pk"><b>📅 الصورة فيها ${days.length} أيام</b><p class="hint" style="margin:6px 0 10px">عاوز تسجّل أنهي يوم؟</p>
+    ${days.map(d => `<button class="btn w" data-dp="${d}" style="margin-bottom:8px">${esc(['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'][new Date(d + 'T12:00:00').getDay()])} ${dmy(d)} <small>(${all.filter(l => l.date === d).length} صنف)</small></button>`).join('')}
+    <button class="btn o w" data-dp="*">كل الأيام (${all.length} صنف)</button></div>`;
+  document.body.appendChild(box);
+  box.querySelectorAll('[data-dp]').forEach(b => b.onclick = () => { const d = b.dataset.dp; if (d !== '*') { SH.lines = all.filter(l => l.date === d); SH.date = d; } box.remove(); sheetView(); toast(`${SH.lines.length} صنف — راجعهم`); });
+}
 function sheetView(tab) {
   const k = SH.kind, K = SHK[k]; tab = tab || 'new';
   const hist = shHist(k);
@@ -757,9 +795,9 @@ function sheetView(tab) {
     <button class="btn o w" id="sadd" style="margin-top:8px">+ ضيف صنف بإيدك</button>
     <div id="am" hidden></div>
     <button class="btn w" id="sgo" style="margin-top:12px">حفظ الشيت (${SH.lines.length} صنف)</button>`
-    : `<div class="list">${hist.map(L => `<div class="card"><div class="top"><b>${shRange(L)}</b><span class="s">${esc(L[0].by)} · ${esc(h12(String(L[0].at).slice(11)))}</span></div><table class="rt">${L.map(w => `<tr class="${w.result === 'مرفوض' ? 'bad' : ''}"><td>${esc(shName(w))}<br><small>📅 ${dmy(w.date)} · ${esc(k === 'prep' ? w.place + ' · ينتهي ' + dmy(w.exp) : k === 'trans' ? w.from + ' ← ' + w.to : (w.supplier || '') + (w.result === 'مرفوض' ? ' · مرفوض' : ''))}</small></td><td dir="ltr">${esc(w.qty)} ${esc(w.unit || '')}</td><td>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 ${esc(w.ocr)}</small>` : ''}${dateBtn(k, w.sheet, w.date, w.id)}</td></tr>`).join('')}</table></div>`).join('') || '<div class="empty">مفيش حاجة اتسجلت في آخر أسبوع</div>'}</div>`}`);
+    : `<div class="list">${hist.map(L => `<div class="card"><div class="top"><b>${shRange(L)}</b><span class="s">${esc(L[0].by)} · ${esc(h12(String(L[0].at).slice(11)))}</span></div><table class="rt">${L.map(w => `<tr class="${w.result === 'مرفوض' ? 'bad' : ''}"><td>${esc(shName(w))}<br><small>📅 ${dmy(w.date)} · ${esc(k === 'prep' ? w.place + ' · ينتهي ' + dmy(w.exp) : k === 'trans' ? w.from + ' ← ' + w.to : (w.supplier || '') + (w.result === 'مرفوض' ? ' · مرفوض' : ''))}</small></td>${qtyTd(k, w.id, w.qty, w.unit, !!S.d.approver)}<td>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 ${esc(w.ocr)}</small>` : ''}${dateBtn(k, w.sheet, w.date, w.id)}</td></tr>`).join('')}</table></div>`).join('') || '<div class="empty">مفيش حاجة اتسجلت في آخر أسبوع</div>'}</div>`}`);
   $('#sheet').querySelectorAll('[data-st]').forEach(b => b.onclick = () => sheetView(b.dataset.st));
-  if (tab !== 'new') return bindDates($('#sheet'), { token: S.tok }, async () => { await syncNow(); sheetView('hist'); });
+  if (tab !== 'new') { bindQty($('#sheet'), { token: S.tok }, async () => { await syncNow(); sheetView('hist'); }); return bindDates($('#sheet'), { token: S.tok }, async () => { await syncNow(); sheetView('hist'); }); }
   $('#sdt').onchange = e => SH.date = e.target.value;
   $('#scam').onclick = () => $('#scin').click();
   $('#scin').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { SH.b64 = await shrinkImg(f, 1800, 0.8); SH.read = false; sheetView(); } catch (m) { errBox('am', m); } };
@@ -769,7 +807,9 @@ function sheetView(tab) {
     try { const r = await call('readSheet', { token: S.tok, kind: k, b64: SH.b64 });
       SH.lines = r.lines.map(l => { const o = { date: l.date || r.date || SH.date, name: k === 'prep' ? (l.item || l.text) : l.text, qty: l.qty, unit: l.unit, item: k === 'prep' ? '' : l.item, from: l.from, to: l.to, note: l.note, source: l.source, shop: l.shop, expiry: l.expiry, rejected: l.rejected, sure: l.sure, ocrText: k === 'prep' ? (l.item || l.text) : l.text, ocrQty: l.qty, ocrUnit: l.unit };
         if (k === 'prep') { o.uom = guessUom(l.unit); o.slot = prepHome(o.name); } return o; });
-      if (r.date) SH.date = r.date; SH.read = true; sheetView(); toast(`اتقرا ${SH.lines.length} صنف — راجعهم`);
+      if (r.date) SH.date = r.date; SH.read = true;
+      const days = [...new Set(SH.lines.map(l => l.date).filter(Boolean))].sort();
+      if (k !== 'recv' && days.length > 1) { sheetView(); shDayPick(days); } else { sheetView(); toast(`اتقرا ${SH.lines.length} صنف — راجعهم`); }
     } catch (m) { b.disabled = false; b.textContent = '🤖 اقرا الشيت واملا الأصناف'; errBox('am', m); }
   };
   $('#sheet').querySelectorAll('[data-sl]').forEach(b => b.onclick = () => sheetLine(+b.dataset.sl));
@@ -862,7 +902,7 @@ async function dryForm() {
 function sheetsTab() {
   const d = A.d, P = groupBy((d.prep || []).filter(x => x.branch === A.br), 'sheet'), Tr = groupBy((d.trans || []).filter(x => x.branch === A.br), 'sheet');
   const card = (L, t, sub) => { const h = L[0], ed = L.filter(w => w.edited === 'نعم').length; return `<div class="card rcv"><div class="top"><b>${t} ${shRange(L)}</b>${ed ? `<span class="pill w">🤖 ${ed} تعديل على القراءة</span>` : ''}</div><div class="s">${esc(h.by)} · اتسجل ${dmy(String(h.at).slice(0, 10))} ${esc(h12(String(h.at).slice(11)))}</div>
-    <table class="rt">${L.map(w => `<tr><td>${esc(w.itemName || w.item)}<br><small>📅 ${dmy(w.date)} · ${esc(sub(w))}</small>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 الشيت: ${esc(w.ocr)}</small>` : w.edited === 'اتضاف بإيد الشيف' ? '<small class="tro">اتضاف بإيد الشيف</small>' : ''}</td><td dir="ltr">${esc(w.qty)} ${esc(w.unit || '')}</td><td>${dateBtn(h.sheet[0] === 'P' ? 'prep' : 'trans', w.sheet, w.date, w.id)}</td></tr>`).join('')}</table>${h.photo ? `<button class="mini" data-img="${esc(h.photo)}">🧾 صورة الشيت</button>` : ''}</div>`; };
+    <table class="rt">${L.map(w => `<tr><td>${esc(w.itemName || w.item)}<br><small>📅 ${dmy(w.date)} · ${esc(sub(w))}</small>${w.edited === 'نعم' && w.ocr ? `<small class="tro">🤖 الشيت: ${esc(w.ocr)}</small>` : w.edited === 'اتضاف بإيد الشيف' ? '<small class="tro">اتضاف بإيد الشيف</small>' : ''}</td>${qtyTd((h.sheet[0] === 'P' ? 'prep' : 'trans'), w.id, w.qty, w.unit, true)}<td>${dateBtn(h.sheet[0] === 'P' ? 'prep' : 'trans', w.sheet, w.date, w.id)}</td></tr>`).join('')}</table>${h.photo ? `<button class="mini" data-img="${esc(h.photo)}">🧾 صورة الشيت</button>` : ''}</div>`; };
   const mNow = d.today.slice(0, 7), mPrev = (() => { const t = new Date(mNow + '-15T12:00:00Z'); t.setUTCMonth(t.getUTCMonth() - 1); return t.toISOString().slice(0, 7); })();
   A.pm = A.pm || mNow; const agg = {}; (d.prep || []).filter(x => x.branch === A.br && String(x.date).slice(0, 7) === A.pm).forEach(x => { const k = x.item + '|' + x.unit; agg[k] = (agg[k] || 0) + Number(x.qty || 0); });
   const tot = Object.keys(agg).sort((a, b) => a.localeCompare(b, 'ar'));
@@ -871,7 +911,7 @@ function sheetsTab() {
     <h2>🍳 شيتات التجهيزات</h2>${P.map(L => card(L, 'تجهيزات', w => w.place + ' · ينتهي ' + dmy(w.exp))).join('') || '<div class="list"><div class="empty">مفيش</div></div>'}
     <h2>🔁 شيتات التحويل</h2>${Tr.map(L => card(L, 'تحويل', w => w.from + ' ← ' + w.to + (w.note ? ' · ' + w.note : ''))).join('') || '<div class="list"><div class="empty">مفيش</div></div>'}`;
   $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'الشيت'));
-  bindDates($('#tab'), { atoken: A.tok }, adminLoad);
+  bindDates($('#tab'), { atoken: A.tok }, adminLoad); bindQty($('#tab'), { atoken: A.tok }, adminLoad);
   $('#tab').querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { A.pm = b.dataset.pm; sheetsTab(); });
   exportBox($('#xbox'), { atoken: A.tok }, A.br, d.today);
   const ex = (d.exports || []).filter(x => x.branch === A.br).slice().reverse();
@@ -1045,6 +1085,16 @@ function xlsxBuild(r) {
 
 /* تغيير تاريخ حاجة اتسجلت (الشيف اللي سجلها أو مدير المطبخ أو الأدمن) */
 const dateBtn = (kind, id, cur, row) => `<button class="mini" data-cd="${kind}|${esc(id)}|${esc(cur || '')}|${esc(row || '')}">📅 ${row ? '' : 'غيّر التاريخ'}</button>`;
+/* تعديل الكمية بعد التسجيل: مدير المطبخ والشيف عمر بس */
+const qtyTd = (kind, id, qty, unit, can) => can && id ? `<td dir="ltr"><button class="qe" data-qe="${kind}|${esc(id)}|${esc(qty)}|${esc(unit || '')}">${esc(qty)} ${esc(unit || '')} ✏️</button></td>` : `<td dir="ltr">${esc(qty)} ${esc(unit || '')}</td>`;
+function bindQty(root, auth, after) {
+  root.querySelectorAll('[data-qe]').forEach(b => b.onclick = e => { e.stopPropagation(); const [kind, id, cur, unit] = b.dataset.qe.split('|');
+    const box = document.createElement('div'); box.className = 'pick';
+    box.innerHTML = `<div class="pk"><b>✏️ عدّل الكمية</b><label>الكمية الصح (${esc(unit)})</label><input type="number" inputmode="decimal" min="0" step="0.01" id="qen" value="${esc(cur)}"><p class="hint" style="margin:6px 0 0">الكمية القديمة ${esc(cur)} — التعديل بيتسجّل باسمك والشيف عمر بيشوفه.</p><div id="qem" hidden></div><div class="row" style="margin-top:10px"><button class="btn" id="qeok">حفظ</button><button class="btn o" id="qex">إلغاء</button></div></div>`;
+    document.body.appendChild(box); box.onclick = ev => { if (ev.target === box) box.remove(); }; box.querySelector('#qex').onclick = () => box.remove(); box.querySelector('#qen').select();
+    box.querySelector('#qeok').onclick = async () => { if (!navigator.onLine) return errBox('qem', 'محتاج نت'); const v = box.querySelector('#qen').value; if (v === '' || !(num(v) >= 0)) return errBox('qem', 'اكتب الكمية'); const btn = box.querySelector('#qeok'); btn.disabled = true;
+      try { await call('recQty', Object.assign({ kind, id, qty: num(v) }, auth)); box.remove(); toast('الكمية اتعدّلت ✔'); await after(); } catch (m) { btn.disabled = false; errBox('qem', m); } }; });
+}
 function bindDates(root, auth, after) {
   root.querySelectorAll('[data-cd]').forEach(b => b.onclick = e => { e.stopPropagation(); const [kind, id, cur, row] = b.dataset.cd.split('|');
     const box = document.createElement('div'); box.className = 'pick';
@@ -1274,9 +1324,10 @@ function recvTab() {
   $('#tab').innerHTML = keys.length ? keys.map(k => { const L = g[k], h = L[0], rej = L.filter(l => l.result === 'مرفوض').length, bb = L.filter(l => l.brandOk === 'لا').length, edc = L.filter(l => l.edited === 'نعم').length, ph = String(h.photos || '').split('|').map(x => x.trim()).filter(Boolean);
     return `<div class="card rcv"><div class="top"><b>${esc(h.supplier)}</b>${rej ? `<span class="pill r">${rej} مرفوض</span>` : ''}${bb ? `<span class="pill o">${bb} براند مختلف</span>` : ''}${edc ? `<span class="pill w">🤖 ${edc} تعديل على القراءة</span>` : ''}${!rej && !bb ? '<span class="pill k">سليم</span>' : ''}</div>
       <div class="s">${dmy(h.date)} · ${esc(h12(h.at.slice(11)))} · ${esc(h.by)}${h.invoice ? ' · فاتورة ' + esc(h.invoice) : ''}</div>
-      <table class="rt">${L.map(l => `<tr class="${l.result === 'مرفوض' ? 'bad' : ''}"><td>${esc(l.itemName)}${l.note ? `<br><small>${esc(l.note)}</small>` : ''}${l.edited === 'نعم' ? `<br><small class="tro">🤖 الفاتورة: ${esc(l.ocr)}${l.result === 'شاله الشيف' ? ' · الشيف شاله' : ' · الشيف عدّل'}</small>` : ''}</td><td dir="ltr">${esc(l.qty)} ${esc(l.unit)}</td><td>${l.temp !== '' ? `<bdi dir="ltr" class="${l.tempOk === 'لا' ? 'tr' : ''}">${esc(l.temp)}°</bdi>` : ''}</td><td>${l.expiry ? dmy(l.expiry) : ''}${l.brandOk === 'لا' ? `<br><small class="tr">${esc(l.brand || 'من غير براند')}</small>` : ''}</td></tr>`).join('')}</table>
+      <table class="rt">${L.map(l => `<tr class="${l.result === 'مرفوض' ? 'bad' : ''}"><td>${esc(l.itemName)}${l.note ? `<br><small>${esc(l.note)}</small>` : ''}${l.edited === 'نعم' ? `<br><small class="tro">🤖 الفاتورة: ${esc(l.ocr)}${l.result === 'شاله الشيف' ? ' · الشيف شاله' : ' · الشيف عدّل'}</small>` : ''}</td>${qtyTd('recv', l.id, l.qty, l.unit, true)}<td>${l.temp !== '' ? `<bdi dir="ltr" class="${l.tempOk === 'لا' ? 'tr' : ''}">${esc(l.temp)}°</bdi>` : ''}</td><td>${l.expiry ? dmy(l.expiry) : ''}${l.brandOk === 'لا' ? `<br><small class="tr">${esc(l.brand || 'من غير براند')}</small>` : ''}</td></tr>`).join('')}</table>
       ${ph.length ? `<div class="row">${ph.map((f, i) => `<button class="mini" data-img="${esc(f)}">${/_g\.jpg$/.test(f) ? '📦 بضاعة' : '🧾 فاتورة'} ${i + 1}</button>`).join('')}</div>` : ''}</div>`; }).join('') : '<div class="list"><div class="empty">مفيش استلام في آخر 30 يوم</div></div>';
   $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'صورة الاستلام'));
+  bindQty($('#tab'), { atoken: A.tok }, adminLoad);
 }
 function photosTab() {
   const X = AB(), all = (A.d.photos || []).filter(p => p.branch === A.br), t = A.d.today;
@@ -1891,7 +1942,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   // أي تحديث جديد يوصل لكل الأجهزة (موبايل ولاب) بنفس الشكل من غير ما حد يمسح حاجة
   const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { r.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); }); }).catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtrl || reloaded) return; if ($('#modal') && $('#modal').classList.contains('on')) { toast('في تحديث جديد للبرنامج — اقفله وافتحه'); return; } reloaded = true; location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtrl || reloaded) return; if (($('#modal') && $('#modal').classList.contains('on')) || $('#camov')) { toast('في تحديث جديد للبرنامج — اقفله وافتحه'); return; } reloaded = true; location.reload(); });
 }
 // زرار تسطيب الأبلكيشن: بيظهر دايماً لحد ما الأبلكيشن يتسطب
 let deferredInstall = null;
