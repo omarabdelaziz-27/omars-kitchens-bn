@@ -480,6 +480,8 @@ async function orderStart() {
   if (!VEG().length) return toast(navigator.onLine ? 'مفيش أصناف خضار في ليستة الاستلام' : 'افتح الطلبية مرة وانت على النت عشان الأصناف تتحمل');
   OQ = OQ || { q: {}, note: '' }; orderView();
 }
+const OXU = ['كيلو', 'جرام', 'عدد', 'ربطة', 'كرتونة', 'علبة', 'شوال'];
+const oxRow = x => `<div class="oli ox ${x.name && num(x.qty) > 0 ? 'on' : ''}" data-ox="${esc(x.id)}"><div class="oxg"><input data-k="name" value="${esc(x.name)}" placeholder="اسم الصنف (مثلاً: كرنب أحمر)" maxlength="60"><div class="row" style="gap:6px"><input type="number" inputmode="decimal" min="0" step="0.1" data-k="qty" value="${esc(x.qty)}" placeholder="الكمية"><select data-k="unit">${OXU.map(u => `<option ${u === x.unit ? 'selected' : ''}>${u}</option>`).join('')}</select><button class="mini oxd" aria-label="شيل">✖</button></div><input data-k="comment" value="${esc(x.comment)}" placeholder="💬 كومنت (اختياري)" maxlength="100"></div></div>`;
 function orderView(tab) {
   const d = S.d, mine = groupOrders((d.orders || []));
   tab = tab || 'new';
@@ -490,6 +492,7 @@ function orderView(tab) {
     ${tab === 'new' ? `<p class="hint">اكتب الكمية اللي محتاجها قدام كل صنف وسيب الباقي فاضي. الطلبية بتروح لمدير المطبخ أو الشيف عمر يوافق عليها ويبعتها للمورد.</p>
     <input id="oqs" placeholder="دوّر على صنف" autocomplete="off">
     <div id="oql">${Object.keys(secs).map(sc => { const L = its.filter(i => String(i.section).toUpperCase().includes(sc.slice(0, 4))); return L.length ? `<div class="rgh">${secs[sc]}</div>` + L.map(i => `<div class="oli" data-nm="${esc(norm((i.ar || '') + ' ' + i.name).toLowerCase())}">${i.img ? `<img data-f="${esc(i.img)}" alt="">` : '<span class="noimg"></span>'}<span class="grow"><b>${esc(i.ar || i.name)}</b><small>${esc(i.name)}</small></span><input type="number" inputmode="decimal" min="0" step="0.1" data-oq="${esc(i.id)}" value="${esc(OQ.q[i.id] || '')}" placeholder="—" aria-label="الكمية"><small class="ou">${esc(i.unit || '')}</small><input class="ocm" data-oc="${esc(i.id)}" value="${esc((OQ.c || {})[i.id] || '')}" maxlength="100" placeholder="💬 كومنت على الصنف ده (اختياري) — مثلاً: حجم صغير"></div>`).join('') : ''; }).join('')}</div>
+    <div class="rgh">➕ صنف مش في الليستة</div><div id="oxl">${(OQ.x || []).map(x => oxRow(x)).join('')}</div><button class="btn ghost w" id="oxa" style="margin:6px 0 4px">+ ضيف صنف مش موجود</button>
     <label>تاريخ الطلبية</label><input type="date" id="odt" value="${esc(OQ.date || d.today)}" max="${esc(addD(d.today, 7))}">
     <label>ملاحظة للطلبية (اختياري)</label><input id="onote" value="${esc(OQ.note)}" maxlength="200" placeholder="مثلاً: محتاجين الطلبية بدري بكره">
     <div id="am" hidden></div>
@@ -503,7 +506,12 @@ function orderView(tab) {
   lazyImgs($('#sheet'));
   if (tab === 'appr') { ordersPanel($('#oap'), { orders: d.orders || [], sups: d.sups, today: d.today, brName: d.me.branchName, auth: { token: S.tok }, reload: async () => { await syncNow(); orderView('appr'); } }); return; }
   if (tab !== 'new') return;
-  const cnt = () => { const k = Object.values(OQ.q).filter(v => num(v) > 0).length; $('#ocnt').textContent = k ? '(' + k + ' صنف)' : ''; };
+  const cnt = () => { const k = Object.values(OQ.q).filter(v => num(v) > 0).length + (OQ.x || []).filter(x => x.name && num(x.qty) > 0).length; $('#ocnt').textContent = k ? '(' + k + ' صنف)' : ''; };
+  const bindX = () => { $('#oxl').querySelectorAll('[data-ox]').forEach(el => { const x = OQ.x.find(y => y.id === el.dataset.ox); if (!x) return;
+      el.querySelectorAll('[data-k]').forEach(inp => inp.oninput = inp.onchange = () => { x[inp.dataset.k] = inp.value; el.classList.toggle('on', !!(x.name && num(x.qty) > 0)); cnt(); });
+      el.querySelector('.oxd').onclick = () => { OQ.x = OQ.x.filter(y => y !== x); el.remove(); cnt(); }; }); };
+  $('#oxa').onclick = () => { OQ.x = OQ.x || []; const x = { id: rid().toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 12) || String(Date.now()), name: '', qty: '', unit: 'كيلو', comment: '' }; OQ.x.push(x); $('#oxl').insertAdjacentHTML('beforeend', oxRow(x)); bindX(); $('#oxl').lastElementChild.querySelector('[data-k=name]').focus(); };
+  bindX();
   $('#sheet').querySelectorAll('[data-oq]').forEach(inp => inp.oninput = () => { OQ.q[inp.dataset.oq] = inp.value; inp.closest('.oli').classList.toggle('on', num(inp.value) > 0); cnt(); });
   $('#sheet').querySelectorAll('[data-oq]').forEach(inp => inp.closest('.oli').classList.toggle('on', num(inp.value) > 0));
   $('#sheet').querySelectorAll('[data-oc]').forEach(inp => inp.oninput = () => { OQ.c = OQ.c || {}; OQ.c[inp.dataset.oc] = inp.value; });
@@ -511,6 +519,9 @@ function orderView(tab) {
   $('#oqs').oninput = e => { const q = norm(e.target.value).toLowerCase(); $('#oql').querySelectorAll('.oli').forEach(r => r.hidden = q && !r.dataset.nm.includes(q)); };
   $('#ogo').onclick = () => {
     const lines = Object.keys(OQ.q).filter(k => num(OQ.q[k]) > 0).map(k => { const i = its.find(x => x.id === k); return i ? { item: k, qty: num(OQ.q[k]), name: i.name + (i.ar ? ' – ' + i.ar : ''), unit: i.unit, comment: ((OQ.c || {})[k] || '').trim() } : null; }).filter(Boolean);
+    (OQ.x || []).filter(x => String(x.name || '').trim() && num(x.qty) > 0).forEach(x => lines.push({ item: 'X' + x.id, qty: num(x.qty), name: String(x.name).trim(), unit: x.unit || 'كيلو', comment: String(x.comment || '').trim(), custom: 1 }));
+    if ((OQ.x || []).some(x => String(x.name || '').trim() && !(num(x.qty) > 0))) return errBox('am', 'اكتب الكمية للصنف الجديد');
+    if (!lines.length) return errBox('am', 'اكتب كمية لصنف واحد على الأقل');
     try { doOp('order', { id: 'O' + rid(), lines, note: OQ.note, date: $('#odt') ? $('#odt').value : '' }, 'الطلبية اتبعتت للموافقة ✔'); OQ = null; } catch (m) { errBox('am', m); }
   };
 }
