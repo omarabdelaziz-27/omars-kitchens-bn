@@ -1000,6 +1000,7 @@ const monTxt = ym => MON[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4);
 function invPanel(o) {
   // o: { el|modal, items, inv, today, units, auth, reload, title }
   const M = INV.tab === 'mon'; INV.date = M ? o.today : (INV.date || o.today);
+  const IT = M ? (o.itemsM || []) : o.items, units = it => o.units.indexOf(it.unit) >= 0 || !it.unit ? o.units : [it.unit].concat(o.units);
   const rows = o.inv.filter(x => (x.kind === 'شهري') === M).sort((a, b) => a.date < b.date ? -1 : 1), ym = o.today.slice(0, 7);
   const prevOf = it => { const L = rows.filter(x => x.item === it.item && (M ? x.date.slice(0, 7) < ym : x.date < INV.date)); return L[L.length - 1]; };
   const curOf = it => { const L = rows.filter(x => x.item === it.item && (M ? x.date.slice(0, 7) === ym : x.date === INV.date)); return L[L.length - 1]; };
@@ -1010,21 +1011,22 @@ function invPanel(o) {
   const seg = `<div class="seg"><button data-it="cnt" class="${INV.tab === 'cnt' ? 'on' : ''}">الجرد اليومي</button><button data-it="mon" class="${M ? 'on' : ''}">الجرد الشهري</button><button data-it="his" class="${INV.tab === 'his' ? 'on' : ''}">آخر 7 أيام</button></div>`;
   const body = INV.tab === 'his' ? seg + (days.length ? `<div class="hscroll"><table class="rt invh"><tr><th>الصنف</th>${days.map(x => `<th>${esc(dmy(x))}</th>`).join('')}</tr>${o.items.map(it => `<tr><td>${esc(it.item)}</td>${days.map((x, i) => { const DR = o.inv.filter(y => y.kind !== 'شهري'), r = DR.find(y => y.item === it.item && y.date === x), p = i ? DR.find(y => y.item === it.item && y.date === days[i - 1]) : null, dd = r && p && r.unit === p.unit ? num(r.qty) - num(p.qty) : null;
       return `<td>${r ? esc(fmtN(r.qty)) + `<small>${esc(r.unit)}</small>` + (dd != null ? `<small class="${dd < 0 ? 'neg' : ''}">${dd > 0 ? '+' : ''}${esc(fmtN(dd))}</small>` : '') : '—'}</td>`; }).join('')}</tr>`).join('')}</table></div>` : '<div class="empty">لسه مفيش جرد متسجل</div>')
-    : seg + (M ? `<p class="hint">جرد شهر <b>${esc(monTxt(ym))}</b> — بيتقارن بآخر جرد شهري قبله. لو حفظت تاني في نفس الشهر هيتسجل مكانه.</p>` : `<div class="row"><div class="grow"><label>تاريخ الجرد</label><input type="date" id="ivd" value="${esc(INV.date)}" max="${esc(o.today)}"></div></div>`) + `
+    : seg + (M ? `<p class="hint">جرد شهر <b>${esc(monTxt(ym))}</b> — كل خامات المطبخ بكود أودو، وبيتقارن بجرد الشهر اللي فات. لو حفظت تاني في نفس الشهر هيتسجل مكانه.</p><input id="ivf" type="search" placeholder="🔍 دوّر باسم الصنف أو الكود" autocomplete="off" style="margin-bottom:8px">` : `<div class="row"><div class="grow"><label>تاريخ الجرد</label><input type="date" id="ivd" value="${esc(INV.date)}" max="${esc(o.today)}"></div></div>`) + `
     <table class="rt lct"><tr><th>الصنف</th><th>${M ? 'الشهر اللي فات' : 'آخر جرد'}</th><th>دلوقتي</th><th>الفرق</th></tr>
-    ${o.items.map(it => { const p = prevOf(it), dd = diff(it); return `<tr><td>${esc(it.item)}</td><td>${p ? esc(fmtN(p.qty)) + `<br><small>${esc(p.unit)} · ${esc(M ? monTxt(p.date.slice(0, 7)) : dmy(p.date))}</small>` : '—'}</td>
-      <td><input class="ivq" data-iv="${esc(it.item)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(q(it))}"><select class="ivu" data-iu="${esc(it.item)}">${o.units.map(x => `<option ${x === un(it) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
+    ${IT.map((it, i) => { const p = prevOf(it), dd = diff(it); return `${M && (i === 0 || IT[i - 1].section !== it.section) ? `<tr class="ivs"><td colspan="4">${esc(it.section)}</td></tr>` : ''}<tr data-nm="${esc(norm(it.item + ' ' + (it.en || '') + ' ' + (it.code || '')).toLowerCase())}"><td>${esc(it.item)}${M && it.code ? `<br><small>كود ${esc(it.code)}</small>` : ''}</td><td>${p ? esc(fmtN(p.qty)) + `<br><small>${esc(p.unit)} · ${esc(M ? monTxt(p.date.slice(0, 7)) : dmy(p.date))}</small>` : '—'}</td>
+      <td><input class="ivq" data-iv="${esc(it.item)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(q(it))}"><select class="ivu" data-iu="${esc(it.item)}">${units(it).map(x => `<option ${x === un(it) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
       <td class="ivd ${dd !== '' && dd < 0 ? 'neg' : ''}">${dd === '' ? '—' : (dd > 0 ? '+' : '') + esc(fmtN(dd))}</td></tr>`; }).join('')}</table>
-    <div id="am" hidden></div><button class="btn w" id="ivgo" style="margin-top:10px">حفظ الجرد ${M ? 'الشهري' : 'اليومي'} (${o.items.length} صنف)</button>`;
+    <div id="am" hidden></div><button class="btn w" id="ivgo" style="margin-top:10px">حفظ الجرد ${M ? 'الشهري' : 'اليومي'} (${IT.length} صنف)</button>`;
   if (o.el) o.el.innerHTML = body; else modal(`<div class="hd"><h3>📋 ${esc(o.title)}</h3><button class="x" aria-label="إغلاق">×</button></div>` + body);
   const R = o.el || $('#sheet'), keep = () => { R.querySelectorAll('.ivq').forEach(i => INV.v[i.dataset.iv] = i.value); R.querySelectorAll('.ivu').forEach(s => INV.u[s.dataset.iu] = s.value); };
   R.querySelectorAll('[data-it]').forEach(b => b.onclick = () => { if (b.dataset.it === INV.tab) return; INV.v = {}; INV.u = {}; INV.tab = b.dataset.it; if (INV.tab === 'cnt') INV.date = ''; invPanel(o); });
   if (INV.tab === 'his') return;
   const dEl = R.querySelector('#ivd'); if (dEl) dEl.onchange = () => { INV.date = dEl.value || o.today; INV.v = {}; INV.u = {}; invPanel(o); };
+  const f = R.querySelector('#ivf'); if (f) f.oninput = () => { const q = norm(f.value).toLowerCase(); R.querySelectorAll('tr[data-nm]').forEach(tr => tr.hidden = !!q && tr.dataset.nm.indexOf(q) < 0); R.querySelectorAll('tr.ivs').forEach(tr => tr.hidden = !!q); };
   const upd = it => { const tr = R.querySelector(`[data-iv="${CSS.escape(it.item)}"]`).closest('tr'), td = tr.querySelector('.ivd'), dd = diff(it); td.textContent = dd === '' ? '—' : (dd > 0 ? '+' : '') + fmtN(dd); td.classList.toggle('neg', dd !== '' && dd < 0); };
-  R.querySelectorAll('.ivq').forEach(i => i.oninput = () => { INV.v[i.dataset.iv] = i.value; upd(o.items.find(x => x.item === i.dataset.iv)); });
-  R.querySelectorAll('.ivu').forEach(s => s.onchange = () => { INV.u[s.dataset.iu] = s.value; upd(o.items.find(x => x.item === s.dataset.iu)); });
-  R.querySelector('#ivgo').onclick = async () => { keep(); const lines = o.items.map(it => ({ item: it.item, qty: q(it), unit: un(it) })).filter(l => l.qty !== '');
+  R.querySelectorAll('.ivq').forEach(i => i.oninput = () => { INV.v[i.dataset.iv] = i.value; upd(IT.find(x => x.item === i.dataset.iv)); });
+  R.querySelectorAll('.ivu').forEach(s => s.onchange = () => { INV.u[s.dataset.iu] = s.value; upd(IT.find(x => x.item === s.dataset.iu)); });
+  R.querySelector('#ivgo').onclick = async () => { keep(); const lines = IT.map(it => ({ item: it.item, qty: q(it), unit: un(it) })).filter(l => l.qty !== '');
     if (!lines.length) return errBox('am', 'اكتب كمية صنف واحد على الأقل');
     if (lines.some(l => !(num(l.qty) >= 0))) return errBox('am', 'فيه رقم مش مظبوط');
     if (!navigator.onLine) return errBox('am', 'الحفظ محتاج نت');
@@ -1033,7 +1035,7 @@ function invPanel(o) {
     catch (m) { b.disabled = false; b.textContent = 'حفظ الجرد'; errBox('am', m); } };
 }
 function invStart() { INV.date = ''; INV.v = {}; INV.u = {}; INV.tab = 'cnt'; invChef(); }
-function invChef() { const d = S.d; invPanel({ items: d.invi || [], inv: d.inv || [], today: d.today, units: d.lcUnits || [], auth: { token: S.tok }, title: 'الجرد · ' + d.me.branchName, reload: async () => { await syncNow(); invChef(); } }); }
+function invChef() { const d = S.d; invPanel({ items: d.invi || [], itemsM: d.invm || [], inv: d.inv || [], today: d.today, units: d.lcUnits || [], auth: { token: S.tok }, title: 'الجرد · ' + d.me.branchName, reload: async () => { await syncNow(); invChef(); } }); }
 
 /* الأدمن */
 function lcTab() {
@@ -1053,7 +1055,7 @@ function lcTab() {
 }
 function invTab() {
   if (A.invBr !== A.br) { A.invBr = A.br; INV.date = ''; INV.v = {}; INV.u = {}; INV.tab = 'cnt'; }
-  const d = A.d; invPanel({ el: $('#tab'), items: d.invi || [], inv: (d.inv || []).filter(x => x.branch === A.br), today: d.today, units: d.lcUnits || [], auth: { atoken: A.tok, branch: A.br }, title: 'الجرد اليومي', reload: adminLoad });
+  const d = A.d; invPanel({ el: $('#tab'), items: d.invi || [], itemsM: d.invm || [], inv: (d.inv || []).filter(x => x.branch === A.br), today: d.today, units: d.lcUnits || [], auth: { atoken: A.tok, branch: A.br }, title: 'الجرد اليومي', reload: adminLoad });
 }
 
 const DAYS = ['السبت', 'الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة'];
