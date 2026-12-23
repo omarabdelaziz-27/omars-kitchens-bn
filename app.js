@@ -213,7 +213,7 @@ function homeApps(d) {
   const qz = weekQuizDone(d) ? 0 : 1;
   const apN = d.approver ? new Set((d.orders || []).filter(o => o.status === 'مستني موافقة').map(o => o.id)).size : 0;
   const dryN = dryNear(d).length;
-  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['shtb', 'sheet', 'تصوير الشيتات', 'c8', 0], ['dryb', 'can', 'المعلبات والدراي', 'c5', dryN], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c7', 0], ['schb', 'cal', 'جدول الأسبوع', 'c3', 0], ['lcb', 'ok', 'Line Check', 'c6', lcPend(d).length]].concat(d.approver && (d.invi || []).length ? [['invb', 'clip', 'الجرد', 'c1', (d.inv || []).some(x => x.date === d.today) ? 0 : '!']] : []);
+  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['shtb', 'sheet', 'تصوير الشيتات', 'c8', (d.gq || []).filter(j => j.status === 'اتقرا').length], ['dryb', 'can', 'المعلبات والدراي', 'c5', dryN], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c7', 0], ['schb', 'cal', 'جدول الأسبوع', 'c3', 0], ['lcb', 'ok', 'Line Check', 'c6', lcPend(d).length]].concat(d.approver && (d.invi || []).length ? [['invb', 'clip', 'الجرد', 'c1', (d.inv || []).some(x => x.date === d.today) ? 0 : '!']] : []);
   return A.map(([id, ic, t, c, b]) => `<button class="app" id="${id}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${t}</span></button>`).join('');
 }
 function homeView(note) {
@@ -691,6 +691,24 @@ function ordersTab() { ordersPanel($('#tab'), { orders: (A.d.orders || []).filte
 let WS = null;
 const WUNITS = ['جرام', 'كجم', 'عدد', 'أوردر', 'لتر', 'مل', 'باكو'];
 function wasteStart() { WS = WS || { b64: '', lines: [], removed: [], date: S.d.today, read: false }; wasteView(); }
+function wsApply(r) {
+  WS.lines = r.lines.map(l => ({ date: l.date || r.date || WS.date, name: l.text, qty: l.qty, unit: l.unit, reason: l.reason, item: l.item, sure: l.sure, ocrText: l.text, ocrQty: l.qty, ocrUnit: l.unit, ocrItem: l.item }));
+  if (r.date) WS.date = r.date; WS.read = true; wasteView(); toast(`اتقرا ${WS.lines.length} صنف — راجعهم`);
+}
+/* القراية في الخلفية: لو Google زحمة الصورة بتتحفظ وتتقري لوحدها */
+const GQK = { prep: 'التجهيزات', trans: 'التحويل', recv: 'الاستلام', waste: 'الويست' };
+function gqCard(pred) {
+  const L = (S.d.gq || []).filter(pred); if (!L.length) return '';
+  return `<div class="warn gqc" style="background:#fdf2e6;color:#7a4510"><b>📥 شيتات بتتقري في الخلفية (${L.length})</b>${L.map(j => `<div class="li" style="margin-top:6px;background:#fff"><span class="grow" style="text-align:start"><b>${esc(GQK[j.action === 'readWaste' ? 'waste' : j.kind] || '')}</b><small style="display:block">اتصوّر ${esc(h12(String(j.at).slice(11)))} ${dmy(String(j.at).slice(0, 10))}</small></span>${j.status === 'اتقرا' ? `<button class="mini" data-gqo="${esc(j.id)}">✓ اتقرا — افتح وراجع</button>` : j.status === 'فشل' ? `<span class="pill r">ماتقراش</span><button class="mini" data-gqh="${esc(j.id)}">شيل</button>` : `<span class="pill o">⏳ بيتقري${Number(j.tries) ? ' (محاولة ' + esc(j.tries) + ')' : ''}</span>`}</div>`).join('')}</div>`;
+}
+function gqBind(pred, apply) {
+  const box = $('#am'); if (!box) return;
+  const c = gqCard(pred); if (c && !$('#sheet .gqc')) box.insertAdjacentHTML('beforebegin', c);
+  $('#sheet').querySelectorAll('[data-gqo]').forEach(b => b.onclick = async () => { if (!navigator.onLine) return toast('محتاج نت'); b.disabled = true; b.textContent = '⏳ بيفتح…';
+    try { const j = await call('gqOpen', { token: S.tok, id: b.dataset.gqo }); S.d.gq = (S.d.gq || []).filter(x => x.id !== b.dataset.gqo); await apply(j); } catch (m) { b.disabled = false; errBox('am', m); } });
+  $('#sheet').querySelectorAll('[data-gqh]').forEach(b => b.onclick = async () => { b.disabled = true; try { await call('gqOpen', { token: S.tok, id: b.dataset.gqh, op: 'hide' }); S.d.gq = (S.d.gq || []).filter(x => x.id !== b.dataset.gqh); b.closest('.li').remove(); } catch (m) { b.disabled = false; errBox('am', m); } });
+}
+function gqQueuedMsg() { errBox('am', 'سيرفر Google زحمة دلوقتي — الصورة اتحفظت وهتتقري لوحدها في الخلفية. هيوصلك إشعار أول ما تخلص، وتلاقيها هنا فوق «اتقرا — افتح وراجع». تقدر تقفل وتكمّل شغلك.'); }
 function wasteView(tab) {
   const d = S.d; tab = tab || 'new';
   const hist = groupBy(d.waste || [], 'sheet');
@@ -716,11 +734,11 @@ function wasteView(tab) {
     if (!navigator.onLine) return toast('قراءة الشيت محتاجة نت');
     const b = $('#wrd'); b.disabled = true; b.textContent = '⏳ بيقرا الشيت…';
     try { const r = await call('readWaste', { token: S.tok, b64: WS.b64 });
-      WS.removed = WS.removed.concat(WS.lines.filter(l => l.ocrText != null).map(l => ({ ocrText: l.ocrText, ocrQty: l.ocrQty })).slice(0, 0));
-      WS.lines = r.lines.map(l => ({ date: l.date || r.date || WS.date, name: l.text, qty: l.qty, unit: l.unit, reason: l.reason, item: l.item, sure: l.sure, ocrText: l.text, ocrQty: l.qty, ocrUnit: l.unit, ocrItem: l.item }));
-      if (r.date) WS.date = r.date; WS.read = true; wasteView(); toast(`اتقرا ${WS.lines.length} صنف — راجعهم`);
+      if (r.queued) { await syncNow(); wasteView(); return gqQueuedMsg(); }
+      wsApply(r);
     } catch (m) { b.disabled = false; b.textContent = '🤖 اقرا الشيت واملا الأصناف'; errBox('am', m); }
   };
+  gqBind(x => x.action === 'readWaste', async j => { WS.b64 = j.b64; wsApply(j.result); });
   $('#sheet').querySelectorAll('[data-wl]').forEach(b => b.onclick = () => wasteLine(+b.dataset.wl));
   $('#wadd').onclick = () => { WS.lines.push({ date: WS.date, name: '', qty: '', unit: 'جرام', reason: '' }); wasteLine(WS.lines.length - 1); };
   $('#wgo').onclick = async () => {
@@ -757,7 +775,7 @@ function sheetsMenu() {
   const A2 = [['prep', 'pot', 'التجهيزات', 'c1'], ['trans', 'swap', 'التحويل', 'c3'], ['recv', 'box', 'الاستلام', 'c2'], ['waste', 'trash', 'الويست (الهالك)', 'c6']];
   modal(`<div class="hd"><h3>📄 تصوير الشيتات</h3><button class="x" aria-label="إغلاق">×</button></div>
     <p class="hint">اختار الشيت وصوّره، والسيستم هيقراه ويقسّمه على التواريخ اللي فيه. راجع كل سطر قبل ما تحفظ.</p>
-    <div class="springboard sb4">${A2.map(([k, ic, t, c]) => `<button class="app" data-sk="${k}"><span class="ai ${c}">${ico(ic)}</span><span class="at">${t}</span></button>`).join('')}</div>${S.d.canExport ? '<div id="xbox" style="margin-top:12px"></div>' : ''}`);
+    <div class="springboard sb4">${A2.map(([k, ic, t, c]) => `<button class="app" data-sk="${k}"><span class="ai ${c}">${ico(ic)}${(n => n ? `<b class="badge">${n}</b>` : '')((S.d.gq || []).filter(j => j.status === 'اتقرا' && (k === 'waste' ? j.action === 'readWaste' : j.action === 'readSheet' && j.kind === k)).length)}</span><span class="at">${t}</span></button>`).join('')}</div>${S.d.canExport ? '<div id="xbox" style="margin-top:12px"></div>' : ''}`);
   $('#sheet').querySelectorAll('[data-sk]').forEach(b => b.onclick = () => b.dataset.sk === 'waste' ? wasteStart() : sheetStart(b.dataset.sk));
   if (S.d.canExport) exportBox($('#xbox'), { token: S.tok }, S.d.me.branch, S.d.today);
 }
@@ -780,6 +798,13 @@ function shDayPick(days) {
     <button class="btn o w" data-dp="*">كل الأيام (${all.length} صنف)</button></div>`;
   document.body.appendChild(box);
   box.querySelectorAll('[data-dp]').forEach(b => b.onclick = () => { const d = b.dataset.dp; if (d !== '*') { SH.lines = all.filter(l => l.date === d); SH.date = d; } box.remove(); sheetView(); toast(`${SH.lines.length} صنف — راجعهم`); });
+}
+function shApply(k, r) {
+  SH.lines = r.lines.map(l => { const o = { date: l.date || r.date || SH.date, name: k === 'prep' ? (l.item || l.text) : l.text, qty: l.qty, unit: l.unit, item: k === 'prep' ? '' : l.item, from: l.from, to: l.to, note: l.note, source: l.source, shop: l.shop, expiry: l.expiry, rejected: l.rejected, sure: l.sure, ocrText: k === 'prep' ? (l.item || l.text) : l.text, ocrQty: l.qty, ocrUnit: l.unit };
+    if (k === 'prep') { o.uom = guessUom(l.unit); o.slot = prepHome(o.name); } return o; });
+  if (r.date) SH.date = r.date; SH.read = true;
+  const days = [...new Set(SH.lines.map(l => l.date).filter(Boolean))].sort();
+  if (k !== 'recv' && days.length > 1) { sheetView(); shDayPick(days); } else { sheetView(); toast(`اتقرا ${SH.lines.length} صنف — راجعهم`); }
 }
 function sheetView(tab) {
   const k = SH.kind, K = SHK[k]; tab = tab || 'new';
@@ -806,13 +831,11 @@ function sheetView(tab) {
     if (!navigator.onLine) return toast('قراءة الشيت محتاجة نت');
     const b = $('#srd'); b.disabled = true; b.textContent = '⏳ بيقرا الشيت…';
     try { const r = await call('readSheet', { token: S.tok, kind: k, b64: SH.b64 });
-      SH.lines = r.lines.map(l => { const o = { date: l.date || r.date || SH.date, name: k === 'prep' ? (l.item || l.text) : l.text, qty: l.qty, unit: l.unit, item: k === 'prep' ? '' : l.item, from: l.from, to: l.to, note: l.note, source: l.source, shop: l.shop, expiry: l.expiry, rejected: l.rejected, sure: l.sure, ocrText: k === 'prep' ? (l.item || l.text) : l.text, ocrQty: l.qty, ocrUnit: l.unit };
-        if (k === 'prep') { o.uom = guessUom(l.unit); o.slot = prepHome(o.name); } return o; });
-      if (r.date) SH.date = r.date; SH.read = true;
-      const days = [...new Set(SH.lines.map(l => l.date).filter(Boolean))].sort();
-      if (k !== 'recv' && days.length > 1) { sheetView(); shDayPick(days); } else { sheetView(); toast(`اتقرا ${SH.lines.length} صنف — راجعهم`); }
+      if (r.queued) { await syncNow(); sheetView(); return gqQueuedMsg(); }
+      shApply(k, r);
     } catch (m) { b.disabled = false; b.textContent = '🤖 اقرا الشيت واملا الأصناف'; errBox('am', m); }
   };
+  gqBind(x => x.action === 'readSheet' && x.kind === k, async j => { SH.b64 = j.b64; shApply(k, j.result); });
   $('#sheet').querySelectorAll('[data-sl]').forEach(b => b.onclick = () => sheetLine(+b.dataset.sl));
   $('#sadd').onclick = () => { SH.lines.push({ date: SH.date, name: '', qty: '', unit: '', uom: k === 'prep' ? 'كجم' : '' }); sheetLine(SH.lines.length - 1, true); };
   $('#sgo').onclick = async () => {
