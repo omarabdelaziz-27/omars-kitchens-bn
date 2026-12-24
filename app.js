@@ -1435,12 +1435,21 @@ function recvView() {
     if (bad.length) return errBox('am', `فيه ${bad.length} صنف ناقص بيانات: ${bad.slice(0, 3).map(x => x[0].label + ' (' + x[1].join('، ') + ')').join(' · ')}`);
     try { doOp('recv', { id: R.id, date: R.date || S.d.today, supplier: R.supplier, invoice: R.invoice, photos: R.photos, removed: R.removed, lines: R.lines.map(l => ({ item: l.item, name: l.name || l.label, unit: l.unit, qty: l.qty, temp: l.temp, expiry: l.expiry, brand: l.brand, reject: l.reject, note: l.note, ocrQty: l.fromOcr ? l.ocrQty : '', ocrItem: l.fromOcr ? l.ocrItem : '', ocrText: l.fromOcr ? l.ocrText : '' })) }, 'الاستلام اتسجل ✔'); R = null; } catch (m) { errBox('am', m); } };
 }
+/* المواصفات (Standard Specification) للصنف وقت الاستلام */
+function specBox(sp) {
+  const row = (t, v, c) => v ? `<div class="spr${c ? ' ' + c : ''}"><small>${t}</small><span>${esc(v)}</span></div>` : '';
+  return `<details class="spec"><summary>📋 مواصفات الاستلام (Spec)${sp.temp ? ' · 🌡 ' + esc(sp.temp) : ''}</summary>
+    ${row('التخزين', sp.store)}${row('حرارة الاستلام', sp.temp)}${row('الشكل واللون', sp.look)}${row('القوام', sp.tex)}${row('الريحة والطعم', sp.smell)}
+    ${row('مواصفة خاصة', sp.note)}${row('التغليف والليبل', sp.pack)}${row('أقل صلاحية باقية', sp.life)}${row('بعد الاستلام', sp.after)}
+    ${row('❌ يترفض لو', sp.rej, 'rej')}${sp.alg && sp.alg !== '—' ? row('⚠ حساسية', sp.alg, 'alg') : ''}</details>`;
+}
 function lineForm(idx) {
   const l = R.lines[idx], i = itemOf(l.item), rule = tRule(i), st = S.d.settings, fr = rule === 'frozen';
   const tv0 = String(l.temp || ''), neg = tv0.startsWith('-') || (fr && !tv0);
   modal(`<div class="hd"><h3>${esc(l.label)}</h3><button class="x" aria-label="إغلاق">×</button></div>
     <button class="back" id="lbk">→ رجوع للاستلام</button>
     ${i && i.img ? `<img class="rimg main" data-f="${esc(i.img)}" alt="" style="max-height:200px;object-fit:contain">` : ''}
+    ${i && i.spec ? specBox(i.spec) : ''}
     ${l.fromOcr ? `<div class="msg k">🤖 في الفاتورة: <b>${esc(l.ocrText)}</b> = <b dir="ltr">${esc(l.ocrQty === '' ? '?' : l.ocrQty)}</b>${l.sure === false ? ' · مش متأكد، راجعه' : ''}<br><small>لو عدّلت، الشيف التنفيذي هيشوف القراءة وتعديلك.</small></div>` : ''}
     ${i ? `<p class="m">${esc(i.name)}${i.code ? ' · كود ' + esc(i.code) : ''}${i.brand ? `<br>البراند المعتمد: <b>${esc(i.brand)}</b>` : ''}</p>` : `<div class="warn">الصنف ده مش في ليستة الاستلام. اربطه بصنف من الليستة لو هو نفسه:</div><input id="lmq" placeholder="دوّر في الليستة" autocomplete="off"><div id="lml" class="ril"></div>`}
     <label for="lq">الكمية المستلمة${l.unit ? ' (' + esc(l.unit) + ')' : ''}</label><input id="lq" inputmode="decimal" dir="ltr" value="${esc(l.qty)}">
