@@ -1440,7 +1440,7 @@ function specBox(sp) {
   const row = (t, v, c) => v ? `<div class="spr${c ? ' ' + c : ''}"><small>${t}</small><span>${esc(v)}</span></div>` : '';
   return `<details class="spec"><summary>📋 مواصفات الاستلام (Spec)${sp.temp ? ' · 🌡 ' + esc(sp.temp) : ''}</summary>
     ${row('التخزين', sp.store)}${row('حرارة الاستلام', sp.temp)}${row('الشكل واللون', sp.look)}${row('القوام', sp.tex)}${row('الريحة والطعم', sp.smell)}
-    ${row('مواصفة خاصة', sp.note)}${row('التغليف والليبل', sp.pack)}${row('أقل صلاحية باقية', sp.life)}${row('بعد الاستلام', sp.after)}
+    ${row('مواصفة خاصة', sp.note)}${row('التغليف والليبل', sp.pack)}${row('أقل صلاحية باقية', sp.life)}${row('بعد الاستلام', sp.after)}${row('🧊 في التلاجة', sp.fridge)}${row('❄ في الفريزر', sp.frz)}
     ${row('❌ يترفض لو', sp.rej, 'rej')}${sp.alg && sp.alg !== '—' ? row('⚠ حساسية', sp.alg, 'alg') : ''}</details>`;
 }
 function lineForm(idx) {
