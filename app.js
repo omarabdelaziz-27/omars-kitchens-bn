@@ -716,7 +716,7 @@ function gqBind(pred, apply) {
 function gqQueuedMsg() { errBox('am', 'سيرفر Google زحمة دلوقتي — الصورة اتحفظت وهتتقري لوحدها في الخلفية. هيوصلك إشعار أول ما تخلص، وتلاقيها هنا فوق «اتقرا — افتح وراجع». تقدر تقفل وتكمّل شغلك.'); }
 function wasteView(tab) {
   const d = S.d; tab = tab || 'new';
-  const hist = groupBy(d.waste || [], 'sheet');
+  const hist = groupBy(d.waste || [], 'sheet'); setTimeout(() => { if (tab === 'hist' && d.approver && $('#sheet .tabs') && !$('#sheet .odb')) { const w = document.createElement('div'); $('#sheet .tabs').after(w); odooBox(w, ['waste'], { token: S.tok }, d.me.branch, d.today); } }, 0);
   modal(`<div class="hd"><h3>🗑 الويست</h3><button class="x" aria-label="إغلاق">×</button></div>
     <div class="tabs" style="margin:0 0 10px"><button data-wt="new" class="${tab === 'new' ? 'on' : ''}">شيت جديد</button><button data-wt="hist" class="${tab === 'hist' ? 'on' : ''}">اللي اتسجل${hist.length ? ' (' + hist.length + ')' : ''}</button></div>
     ${tab === 'new' ? `<p class="hint">صوّر شيت الويست الورق كله واضح، والسيستم هيقرا الأصناف والكميات والسبب. راجع كل سطر وعدّل اللي غلط قبل ما تحفظ.</p>
@@ -813,7 +813,7 @@ function shApply(k, r) {
 }
 function sheetView(tab) {
   const k = SH.kind, K = SHK[k]; tab = tab || 'new';
-  const hist = shHist(k);
+  const hist = shHist(k); setTimeout(() => { if (tab === 'hist' && S.d.approver && $('#sheet .tabs') && !$('#sheet .odb')) { const w = document.createElement('div'); $('#sheet .tabs').after(w); odooBox(w, [k], { token: S.tok }, S.d.me.branch, S.d.today); } }, 0);
   modal(`<div class="hd"><h3>${K[0]} ${K[1]}</h3><button class="x" aria-label="إغلاق">×</button></div>
     <div class="tabs" style="margin:0 0 10px"><button data-st="new" class="${tab === 'new' ? 'on' : ''}">شيت جديد</button><button data-st="hist" class="${tab === 'hist' ? 'on' : ''}">اللي اتسجل${hist.length ? ' (' + hist.length + ')' : ''}</button></div>
     ${tab === 'new' ? `<p class="hint">${esc(K[2])} صوّر الشيت كله واضح، وراجع كل سطر وعدّل اللي غلط قبل ما تحفظ.</p>
@@ -1214,6 +1214,47 @@ function schedTab() {
 }
 
 /* ===================== تنزيل السجلات Excel (للعجز والزيادة) ===================== */
+/* تنزيل لـ Odoo: ملف Excel بأسماء حقول Odoo، الكود والكمية والوحدة والتاريخ والمخزن */
+const ODK = { waste: ['الهالك', 'Scrap (stock.scrap)', 'Inventory ← Operations ← Scrap'], trans: ['التحويلات', 'Internal Transfers (stock.picking)', 'Inventory ← Operations ← Transfers'], recv: ['الاستلام', 'Receipts (stock.picking)', 'Inventory ← Operations ← Receipts'], prep: ['التجهيزات', 'Manufacturing Orders (mrp.production)', 'Manufacturing ← Operations ← Manufacturing Orders'] };
+function odooBox(host, kinds, auth, branch, today) {
+  const R = expRanges(today), el = document.createElement('div'); el.className = 'card odb';
+  el.innerHTML = `<h3 style="margin:0 0 4px">⬇ ملف لـ Odoo</h3><p class="hint" style="margin:0 0 8px">بينزل ${kinds.map(k => ODK[k][0]).join(' و')} بالكود والكمية والوحدة والتاريخ، جاهز للـ Import في Odoo.</p>
+    <div class="row" style="flex-wrap:wrap;gap:6px">${R.map((r, i) => `<button class="mini ${i === 1 ? 'on' : ''}" data-or="${i}">${r[0]}</button>`).join('')}</div>
+    <p class="hint" data-ot style="margin:6px 0">${dmy(R[1][1])} ← ${dmy(R[1][2])}</p>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${kinds.map(k => `<button class="btn w" data-ok="${k}" style="flex:1">⬇ ${ODK[k][0]} لـ Odoo</button>`).join('')}</div><div class="warn" data-om hidden></div>
+    <div style="border-top:1px solid #e3e6df;margin-top:10px;padding-top:10px"><b>🧹 فضّي الفترة دي من البرنامج</b><p class="hint" data-os style="margin:4px 0">…</p>
+    <button class="btn o w" data-oc>🧹 فضّي الفترة دي</button><div class="warn" data-ocm hidden></div></div>`;
+  host.prepend(el); let cur = R[1], armed = false;
+  const ALL = ['waste', 'trans', 'prep', 'recv'];
+  const showSt = done => { const left = ALL.filter(k => !done[k]), cb = el.querySelector('[data-oc]'), ended = cur[2] < today;
+    el.querySelector('[data-os]').innerHTML = ALL.map(k => (done[k] ? '✅ ' : '⬜ ') + ODK[k][0]).join(' · ') + '<br>' + (!ended ? 'الفترة لسه ماخلصتش — التفضية بتبقى بعد ما تخلص.' : left.length ? 'نزّل الأقسام الناقصة لـ Odoo الأول، وبعدين تقدر تفضّي.' : 'كله اتنزل ✔ — السجلات هتتنقل لملف الأرشيف على الـ Drive وتطلع من البرنامج.');
+    cb.disabled = !ended || !!left.length; armed = false; cb.textContent = '🧹 فضّي الفترة دي'; };
+  const loadSt = async () => { if (!navigator.onLine) return; try { const r = await call('odooStatus', Object.assign({ branch, from: cur[1], to: cur[2] }, auth)); showSt(r.done || {}); } catch (e) { } };
+  el.querySelectorAll('[data-or]').forEach(b => b.onclick = () => { cur = R[+b.dataset.or]; el.querySelectorAll('[data-or]').forEach(x => x.classList.toggle('on', x === b)); el.querySelector('[data-ot]').textContent = dmy(cur[1]) + ' ← ' + dmy(cur[2]); loadSt(); });
+  loadSt();
+  el.querySelector('[data-oc]').onclick = async () => { const cb = el.querySelector('[data-oc]'), cm = el.querySelector('[data-ocm]'); cm.hidden = true;
+    if (!armed) { armed = true; cb.textContent = '⚠ متأكد؟ دوس تاني عشان تفضّي ' + dmy(cur[1]) + ' ← ' + dmy(cur[2]); return; }
+    if (!navigator.onLine) { cm.hidden = false; cm.textContent = 'محتاج نت'; return; }
+    cb.disabled = true; cb.textContent = '⏳ بيفضّي… (ممكن دقيقة)';
+    try { const r = await call('odooClear', Object.assign({ branch, from: cur[1], to: cur[2] }, auth)); cm.hidden = false; cm.style.background = '#eef3ea'; cm.style.color = 'var(--g)'; cm.textContent = '✔ اتفضّى: ' + (r.report.join(' · ') || 'مفيش سجلات'); toast('اتفضّى ✔');
+      if (typeof syncNow === 'function' && S && S.tok && !auth.atoken) try { await syncNow(); } catch (e) { } }
+    catch (e) { cm.hidden = false; cm.textContent = String(e.message || e); }
+    cb.textContent = '🧹 فضّي الفترة دي'; armed = false; cb.disabled = false; loadSt(); };
+  el.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => { const m = el.querySelector('[data-om]'); m.hidden = true; if (!navigator.onLine) { m.hidden = false; m.textContent = 'محتاج نت'; return; }
+    const t0 = b.textContent; b.disabled = true; b.textContent = '⏳ بيجهّز…';
+    try { const r = await call('odooExport', Object.assign({ kind: b.dataset.ok, branch, from: cur[1], to: cur[2] }, auth));
+      if (r.done) showSt(r.done);
+      if (!r.rows.length) { m.hidden = false; m.textContent = 'مفيش سجلات في الفترة دي'; }
+      else { await loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); const X = window.XLSX, wb = X.utils.book_new(), K = ODK[r.kind];
+        const ws = X.utils.aoa_to_sheet([r.head].concat(r.rows)); ws['!cols'] = r.head.map((h, i) => ({ wch: i === 0 ? 34 : Math.max(12, Math.min(30, h.length + 2)) })); X.utils.book_append_sheet(wb, ws, 'Import');
+        const info = [['Omar\'s Kitchens BN → Odoo'], ['الفرع', r.branch], ['الفترة', r.from + ' → ' + r.to], ['العملية في Odoo', K[1]], ['تروح فين', K[2] + ' ← Favorites ← Import records ← Upload'], ['عدد السطور', r.rows.length], ['أصناف من غير كود أودو', r.missing], [], ['ملاحظات'], ['- ارفع شيت «Import» بس. الأعمدة الإنجليزي هي أسماء الحقول في Odoo وبتتربط لوحدها.'], ['- الأعمدة العربي للمراجعة: في شاشة الـ Import اختار لها «Don\'t import».'], ['- لو صنف ملوش كود أودو، ضيف الكود في شيت «أصناف الاستلام» في البرنامج.'], ['- أسامي المخازن والوحدات بتتظبط من إعدادات البرنامج: odoo_locations و odoo_uom و odoo_types.'], [], ['Approved by / اعتماد:'], ['Omar Abd El-Aziz – Executive Chef']];
+        const wi = X.utils.aoa_to_sheet(info); wi['!cols'] = [{ wch: 26 }, { wch: 70 }]; wi['!views'] = [{ RTL: true }]; X.utils.book_append_sheet(wb, wi, 'اقرأني');
+        const name = `Odoo - ${r.kind === 'waste' ? 'Scrap' : r.kind === 'trans' ? 'Transfers' : r.kind === 'recv' ? 'Receipts' : 'Manufacturing'} - ${r.branch} - ${r.from} to ${r.to}.xlsx`.replace(/[^\w .-]/g, '');
+        X.writeFile(wb, name); toast('نزل ' + r.rows.length + ' سطر ✔' + (r.missing ? ' — ' + r.missing + ' صنف من غير كود' : ''));
+        if (r.missing) { m.hidden = false; m.textContent = '⚠ ' + r.missing + ' سطر الصنف بتاعه ملوش كود أودو — Odoo هيدوّر عليه بالاسم، ولو مالقاهوش هيطلب تربطه. ضيف الكود في «أصناف الاستلام».'; } }
+    } catch (e) { m.hidden = false; m.textContent = String(e.message || e); }
+    b.disabled = false; b.textContent = t0; });
+}
 function expRanges(today) {
   const d = s => new Date(s + 'T12:00:00Z'), f = x => x.toISOString().slice(0, 10), t = d(today);
   const ws = new Date(t); ws.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 1) % 7)); // السبت
@@ -1842,6 +1883,7 @@ function adminView() {
   if (A.tab !== 'dash') { const bb = document.createElement('button'); bb.className = 'back'; bb.id = 'tbk'; bb.textContent = '→ رجوع للداشبورد'; $('#tab').before(bb); bb.onclick = () => stepBack('t', () => { A.tab = 'dash'; adminView(); }); }
   if (A.tab === 'dash') pushAdminBind();
   ({ sec: secTab, recv: recvTab, wst: wasteTab, sht: sheetsTab, dry: dryTab, lc: lcTab, inv: invTab, sched: schedTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
+  const OK = { wst: ['waste'], recv: ['recv'], sht: ['prep', 'trans'] }[A.tab]; if (OK) odooBox($('#tab'), OK, { atoken: A.tok }, A.br, A.d.today);
 }
 const confirmLeave = () => { if (!A.dirty) return true; toast('احفظ التقسيمة أو دوس «إلغاء التعديلات» الأول'); return false; };
 
