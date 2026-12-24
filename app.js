@@ -611,6 +611,11 @@ async function orderFile(id, sp, X, all) {
   const name = `طلبية خضار ${X.br.name} ${h.date}.pdf`, file = new File([blob], name, { type: 'application/pdf' });
   return { blob, file, name };
 }
+document.addEventListener('click', async e => { const b = e.target.closest && e.target.closest('#bkgo'); if (!b) return; if (!navigator.onLine) return toast('محتاج نت');
+  b.disabled = true; b.textContent = '⏳ بيجهّز الملف… (ممكن دقيقة)';
+  try { const r = await call('backupXlsx', { atoken: A.tok }); const bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    saveBlob(new Blob([u8], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), r.name); toast('نزل الباك أب ✔ — هتلاقيه في Downloads'); A.d.lastBackup = new Date().toISOString().slice(0, 10); b.textContent = '✔ نزل'; }
+  catch (m) { b.disabled = false; b.textContent = '⬇ نزّل باك أب'; toast(String(m.message || m)); } });
 function saveBlob(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 
 /* الأدمن: موافقة + واتساب للمورد */
@@ -1866,7 +1871,8 @@ function dashTab() {
     rcv: ['استلام النهارده فيه مشكلة', rcvBad.map(r => ({ t: r.itemName, v: r.qty + ' ' + r.unit, s: r.supplier + ' · ' + r.by + (r.note ? ' · ' + r.note : ''), pill: r.result === 'مرفوض' ? ['r', 'مرفوض'] : ['o', 'براند: ' + (r.brand || '—')], tab: 'recv' }))]
   };
   const kp = (k, n, txt, cls) => `<button class="kpi ${n ? cls : ''}" data-k="${k}"><b>${n}</b><span>${txt}</span></button>`;
-  $('#tab').innerHTML = `<div class="kpis">
+  const bkDays = d.lastBackup ? Math.floor((new Date(t) - new Date(String(d.lastBackup).slice(0, 10))) / 864e5) : null;
+  $('#tab').innerHTML = `<div class="warn" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:${bkDays == null || bkDays >= 7 ? '#fdf2e6' : '#eef3ea'};color:${bkDays == null || bkDays >= 7 ? '#7a4510' : 'var(--g)'}"><span class="grow">💾 ${bkDays == null ? 'لسه مانزلتش باك أب على اللاب' : 'آخر باك أب ' + (bkDays === 0 ? 'النهارده' : 'من ' + bkDays + ' يوم')}${bkDays != null && bkDays >= 7 ? ' — نزّل واحد جديد' : ''}</span><button class="mini" id="bkgo">⬇ نزّل باك أب</button></div><div class="kpis">
       ${kp('all', X.batches.length, 'صنف متخزن', '')}
       ${kp('exp', exp.length, 'صنف منتهي جوه التلاجات', 'r')}
       ${kp('soon', soon.length, 'بينتهي النهارده/بكره', 'o')}
