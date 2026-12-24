@@ -469,8 +469,9 @@ async function camOpen(inp) {
   } catch (e) { camStop(); toast('الكاميرا مش متاحة — اختار الصورة'); gal(); }
 }
 document.addEventListener('click', e => { const t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'file' && t.hasAttribute('capture') && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.DataTransfer) { e.preventDefault(); camOpen(t); } }, true);
-async function showImg(f, title) {
-  modal(`<div class="hd"><h3>${esc(title || 'صورة')}</h3><button class="x" aria-label="إغلاق">×</button></div><div id="iv" class="hint">بيحمّل…</div>`);
+async function showImg(f, title, back) {
+  modal(`<div class="hd"><h3>${esc(title || 'صورة')}</h3><button class="x" aria-label="إغلاق">×</button></div>${back ? '<button class="back" id="ivb">→ رجوع</button>' : ''}<div id="iv" class="hint">بيحمّل…</div>`);
+  if (back) { $('#ivb').onclick = back; $('#sheet').querySelector('.x').onclick = back; }
   try { const u = await recImg(f); $('#iv').outerHTML = `<img class="rimg" src="${u}" alt="">`; } catch (e) { $('#iv').textContent = e === OFFLINE ? 'محتاج نت عشان الصورة تظهر' : 'الصورة مش متاحة'; }
 }
 function lazyImgs(root) { (root || document).querySelectorAll('img[data-f]:not([src])').forEach(async im => { try { im.src = await recImg(im.dataset.f); } catch (e) { im.classList.add('noimg'); } }); }
@@ -481,7 +482,9 @@ function photosDay() {
   modal(`<div class="hd"><h3>📷 صور اليوم</h3><button class="x" aria-label="إغلاق">×</button></div>
     <p class="hint">صوّر <b>كل قسم</b> (السخن، الجارد مانجيه، التجهيزات، الشيلف)، وكل تلاجة وفريزر <b>من جوه وبابها مفتوح</b>. آخر ميعاد للأقسام ${esc(h12(d.settings.photo_by || '12:00'))}، والتلاجات والفريزرات بتتصوّر <b>${esc(fwinTxt(d.settings))}</b>.</p>
     <div class="list">${PHOTO_UNITS(d).map((u, i) => { const mine = ph.filter(x => x.unit === u.id); return `${i === 0 ? '<div class="rgh">أقسام المطبخ</div>' : i === SECTIONS.length ? '<div class="rgh">التلاجات والفريزرات</div>' : ''}<div class="li"><b class="grow">${u.ic ? u.ic + ' ' : ''}${esc(u.name)}</b>${mine.length ? `<span class="pill k">✓ ${mine.length} صورة · ${esc(mine[mine.length - 1].by)}</span>` : '<span class="pill r">لسه</span>'}<button class="btn" data-ph="${esc(u.id)}">📷 صوّر</button></div>`; }).join('')}</div>
+    ${d.approver ? phHistHtml(d) : ''}
     ${camInput('phin')}<div id="am" hidden></div>`);
+  $('#sheet').querySelectorAll('[data-phv]').forEach(b => b.onclick = () => showImg(b.dataset.phv, b.dataset.t, photosDay));
   let cur = '';
   $('#sheet').querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { if (!/^sec_/.test(b.dataset.ph) && !inFWin(d.settings)) return toast('تصوير التلاجات ' + fwinTxt(d.settings)); cur = b.dataset.ph; $('#phin').click(); });
   $('#phin').onchange = async e => {
@@ -489,6 +492,13 @@ function photosDay() {
     try { const b64 = await shrinkImg(f, 1100, 0.6), m = await photoMeta(b64, f); doOp('photo', Object.assign({ id: 'P' + rid(), unit: cur, b64 }, m), 'الصورة اتبعتت ✔'); setTimeout(photosDay, 50); }
     catch (m) { errBox('am', m); }
   };
+}
+
+/* صور التقفيل لمدير المطبخ: امبارح بالليل + النهارده */
+function phHistHtml(d) {
+  const L = (d.phHist || []).slice().sort((a, b) => a.at < b.at ? 1 : -1); if (!L.length) return '<h4 class="rh">🌙 صور التقفيل</h4><div class="empty">مفيش صور في آخر يومين</div>';
+  const g = {}; L.forEach(x => (g[x.date] = g[x.date] || []).push(x));
+  return '<h4 class="rh">🌙 صور التقفيل (آخر يومين) — دوس على أي صورة تفتحها</h4>' + Object.keys(g).sort().reverse().map(k => `<div class="rgh">${esc(dmy(k))}${k === d.today ? ' · النهارده' : ''}</div><div class="list">${g[k].map(x => `<div class="li"><span class="grow" style="text-align:start"><b>${esc(x.unitName || x.unit)}</b><small>${esc(x.by)} · ${esc(h12(String(x.at).slice(11)))}</small></span>${x.file ? `<button class="mini" data-phv="${esc(x.file)}" data-t="${esc((x.unitName || x.unit) + ' · ' + dmy(x.date))}">📷 افتح</button>` : ''}</div>`).join('')}</div>`).join('');
 }
 
 /* ===================== طلبية الخضار ===================== */
@@ -1003,7 +1013,8 @@ function lcView() {
   modal(head + `<div class="seg">${secs.map(([k, n]) => `<button data-ls="${esc(k)}" class="${k === LCS.sec ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
     <div class="row"><div class="grow"><label>الشيفت</label><select id="lsh">${lcShifts(d).map(x => `<option ${x === LCS.shift ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div><div class="grow"><label>التاريخ</label><input value="${esc(dmy(d.today))}" disabled></div></div>
     ${saved.length ? `<p class="hint">✔ اتسجل قبل كده الشيفت ده (${esc(saved[0].by)} · ${esc(h12(String(saved[0].at).slice(11)))}) — لو عدّلت وحفظت هيتسجل مكانه.</p>` : ''}
-    <table class="rt lct"><tr><th>الصنف</th><th>Par</th><th>الموجود</th><th>Order</th></tr>
+    ${appr ? `<button class="btn o" id="lpall" style="margin:6px 0">✏ اكتب الـ Par لكل أصناف ${esc(lcSecName(d, LCS.sec))}</button><p class="hint">الـ Par بيتكتب من الزرار ده بس. خانة «الموجود دلوقتي» للعدّ اللي على اللاين كل شيفت.</p>` : ''}
+    <table class="rt lct"><tr><th>الصنف</th><th>Par</th><th>الموجود دلوقتي</th><th>Order</th></tr>
     ${items.map(it => { const o = ord(it); return `<tr><td>${esc(it.item)}<br><small>${esc(it.unit)}</small></td>
       <td>${appr ? `<button class="mini" data-par="${esc(it.id)}">${it.par === '' ? '+ Par' : esc(fmtN(it.par))}</button>` : esc(it.par === '' ? '—' : fmtN(it.par))}</td>
       <td><input class="lci" data-li="${esc(it.item)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(sv(it))}"></td>
@@ -1016,6 +1027,7 @@ function lcView() {
   $('#lsh').onchange = e => { LCS.shift = e.target.value; LCS.v = {}; lcView(); };
   $('#sheet').querySelectorAll('.lci').forEach(inp => inp.oninput = () => { LCS.v[inp.dataset.li] = inp.value; const it = items.find(x => x.item === inp.dataset.li), td = inp.closest('tr').querySelector('.lco'), o = ord(it); td.textContent = o === '' ? '—' : o; td.classList.toggle('need', o !== '' && Number(o) > 0); });
   $('#sheet').querySelectorAll('[data-par]').forEach(b => b.onclick = () => { lcKeep(); const it = items.find(x => x.id === b.dataset.par); lcParForm(it, { token: S.tok }, async () => { await syncNow(); lcView(); }, () => lcView()); });
+  if ($('#lpall')) $('#lpall').onclick = () => { lcKeep(); lcParAll(); };
   $('#lgo').onclick = async () => { lcKeep(); const lines = items.map(it => ({ item: it.item, soh: sv(it) })).filter(l => l.soh !== '');
     if (!lines.length) return errBox('am', 'اكتب الموجود لصنف واحد على الأقل');
     if (lines.some(l => !(num(l.soh) >= 0))) return errBox('am', 'فيه رقم مش مظبوط');
@@ -1026,6 +1038,18 @@ function lcView() {
 }
 function lcKeep() { $('#sheet').querySelectorAll('.lci').forEach(inp => LCS.v[inp.dataset.li] = inp.value); }
 function lcBindHead() { $('#sheet').querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { lcKeep(); LCS.tab = b.dataset.lt; lcView(); }); }
+function lcParAll() {
+  const d = S.d, items = (d.lci || []).filter(x => x.section === LCS.sec);
+  modal(`<div class="hd"><h3>✏ Par — ${esc(lcSecName(d, LCS.sec))}</h3><button class="x" aria-label="إغلاق">×</button></div><button class="back" id="lpb">→ رجوع للاين تشيك</button>
+    <p class="hint">الـ Par = الكمية اللي لازم تكون على اللاين أول كل شيفت. بعد الحفظ بيظهر عند كل شيفات الفرع، والـ Order بيتحسب لوحده (Par ناقص الموجود).</p>
+    <table class="rt lct"><tr><th>الصنف</th><th>Par</th></tr>${items.map(it => `<tr><td>${esc(it.item)}<br><small>${esc(it.unit)}</small></td><td><input class="lpi" data-id="${esc(it.id)}" data-o="${esc(it.par)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.par)}"></td></tr>`).join('')}</table>
+    <div id="am" hidden></div><button class="btn w" id="lpgo" style="margin-top:10px">حفظ الـ Par</button>`);
+  $('#lpb').onclick = lcView; $('#sheet').querySelector('.x').onclick = lcView;
+  $('#lpgo').onclick = async () => { const list = [...$('#sheet').querySelectorAll('.lpi')].filter(i => i.value.trim() !== i.dataset.o).map(i => ({ id: i.dataset.id, par: i.value.trim() }));
+    if (list.some(x => x.par !== '' && !(num(x.par) >= 0))) return errBox('am', 'اكتب أرقام بس'); if (!list.length) return lcView();
+    if (!navigator.onLine) return errBox('am', 'حفظ الـ Par محتاج نت'); const b = $('#lpgo'); b.disabled = true; b.textContent = '⏳ بيحفظ…';
+    try { await call('lcPar', { token: S.tok, list }); toast('الـ Par اتحفظ ✔'); await syncNow(); lcView(); } catch (m) { b.disabled = false; b.textContent = 'حفظ الـ Par'; errBox('am', m); } };
+}
 function lcParForm(it, auth, done, back) {
   modal(`<div class="hd"><h3>Par — ${esc(it.item)}</h3><button class="x" aria-label="إغلاق">×</button></div>
     <p class="hint">الـ Par = الكمية اللي لازم تكون على اللاين أول الشيفت. الـ Order = الـ Par ناقص الموجود.</p>
@@ -1369,6 +1393,19 @@ async function recvStart() {
   R = { id: 'R' + rid(), supplier: '', invoice: '', photos: [], lines: [], removed: [] };
   recvView();
 }
+/* الاستلامات اللي اتعملت (آخر 7 أيام) — لمدير المطبخ */
+function recvHist() {
+  const rs = (S.d.rsheet || []).filter(r => r.invoice !== 'شيت ورق'), g = {}; rs.forEach(r => (g[r.rcpt] = g[r.rcpt] || []).push(r));
+  const keys = Object.keys(g).sort((a, b) => g[a][0].at < g[b][0].at ? 1 : -1);
+  modal(`<div class="hd"><h3>📋 الاستلامات اللي اتعملت</h3><button class="x" aria-label="إغلاق">×</button></div><button class="back" id="rhb">→ رجوع للاستلام</button><p class="hint">آخر 7 أيام في فرعك.</p>
+    ${keys.length ? keys.map(k => { const L = g[k], h = L[0], rej = L.filter(l => l.result === 'مرفوض').length, bb = L.filter(l => l.brandOk === 'لا').length, ph = String(h.photos || '').split('|').map(x => x.trim()).filter(Boolean);
+      return `<div class="card rcv"><div class="top"><b>${esc(h.supplier)}</b>${rej ? `<span class="pill r">${rej} مرفوض</span>` : ''}${bb ? `<span class="pill o">${bb} براند مختلف</span>` : ''}${!rej && !bb ? '<span class="pill k">سليم</span>' : ''}</div>
+        <div class="s">${dmy(h.date)} · ${esc(h12(String(h.at).slice(11)))} · ${esc(h.by)}${h.invoice ? ' · فاتورة ' + esc(h.invoice) : ''}</div>
+        <table class="rt">${L.map(l => `<tr class="${l.result === 'مرفوض' ? 'bad' : ''}"><td>${esc(l.itemName)}${l.note ? `<br><small>${esc(l.note)}</small>` : ''}</td><td><b>${esc(fmtN(l.qty))}</b> ${esc(l.unit)}</td><td>${l.temp !== '' ? `<bdi dir="ltr" class="${l.tempOk === 'لا' ? 'tr' : ''}">${esc(l.temp)}°</bdi>` : ''}</td><td>${l.expiry ? dmy(l.expiry) : ''}</td></tr>`).join('')}</table>
+        ${ph.length ? `<div class="row">${ph.map((f, i) => `<button class="mini" data-img="${esc(f)}">${/_g\.jpg$/.test(f) ? '📦 بضاعة' : '🧾 فاتورة'} ${i + 1}</button>`).join('')}</div>` : ''}</div>`; }).join('') : '<div class="empty">مفيش استلام في آخر 7 أيام</div>'}`);
+  $('#rhb').onclick = recvView;
+  $('#sheet').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'صورة الاستلام', recvHist));
+}
 const sups = () => [...new Set(RV.items.map(i => i.supplier).filter(Boolean))].sort();
 const tRule = i => String(i && i.temp || '-');
 const isVeg = i => !i || /HERBS|FRUIT|VEG/i.test(String(i.section || ''));
@@ -1400,6 +1437,7 @@ function recvView() {
   const it = R.supplier || R.other ? (sups().includes(R.supplier) ? RV.items.filter(i => i.supplier === R.supplier) : RV.items) : [];
   const hasInv = R.photos.some(p => p.kind === 'inv');
   modal(`<div class="hd"><h3>📦 استلام بضاعة</h3><button class="x" aria-label="إغلاق">×</button></div>
+    ${S.d.approver ? '<button class="btn o" id="rhist" style="margin-bottom:8px">📋 الاستلامات اللي اتعملت</button>' : ''}
     <label>تاريخ الاستلام</label><input type="date" id="rdt" value="${esc(R.date || S.d.today)}" max="${esc(S.d.today)}">
     <label for="rsup">المورد</label><select id="rsup"><option value="">— اختار المورد —</option>${sups().map(s => `<option ${s === R.supplier ? 'selected' : ''}>${esc(s)}</option>`).join('')}<option value="*" ${R.supplier && !sups().includes(R.supplier) || R.other ? 'selected' : ''}>مورد تاني…</option></select>
     ${R.supplier && !sups().includes(R.supplier) || R.other ? `<input id="rsupo" placeholder="اسم المورد" value="${esc(R.supplier)}">` : ''}
@@ -1415,6 +1453,7 @@ function recvView() {
     <div id="am" hidden></div><div style="height:12px"></div><button class="btn w" id="go">حفظ الاستلام</button>`);
   const keep = () => { R.invoice = $('#rinv').value; if ($('#rsupo')) R.supplier = $('#rsupo').value.trim(); };
   $('#rdt').onchange = e => R.date = e.target.value;
+  if ($("#rhist")) $("#rhist").onclick = () => { keep(); recvHist(); };
   $('#rsup').onchange = e => { keep(); R.other = e.target.value === '*'; R.supplier = R.other ? '' : e.target.value; recvView(); };
   let kind = 'inv';
   $('#pinv').onclick = () => { keep(); kind = 'inv'; $('#rcam').click(); };
