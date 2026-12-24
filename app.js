@@ -219,7 +219,7 @@ function homeApps(d) {
   const qz = weekQuizDone(d) ? 0 : 1;
   const apN = d.approver ? new Set((d.orders || []).filter(o => o.status === 'مستني موافقة').map(o => o.id)).size : 0;
   const dryN = dryNear(d).length;
-  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['shtb', 'sheet', 'تصوير الشيتات', 'c8', (d.gq || []).filter(j => j.status === 'اتقرا').length], ['dryb', 'can', 'المعلبات والدراي', 'c5', dryN], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c7', 0], ['schb', 'cal', 'جدول الأسبوع', 'c3', 0], ['lcb', 'ok', 'Line Check', 'c6', lcPend(d).length]].concat(d.approver ? [['layb', 'grid', 'رصة التلاجات', 'c2', 0]] : []).concat(d.canInv && (d.invi || []).length ? [['invb', 'clip', 'الجرد', 'c1', (d.inv || []).some(x => x.date === d.today) ? 0 : '!']] : []);
+  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['shtb', 'sheet', 'تصوير الشيتات', 'c8', (d.gq || []).filter(j => j.status === 'اتقرا').length], ['dryb', 'can', 'المعلبات والدراي', 'c5', dryN], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c7', 0], ['schb', 'cal', 'جدول الأسبوع', 'c3', 0], ['lcb', 'ok', 'Line Check', 'c6', lcPend(d).length]].concat(d.approver ? [['layb', 'grid', 'رصة التلاجات', 'c2', 0], ['opsb', 'dash', 'داشبورد العمليات', 'c1', 0]] : []).concat(d.canInv && (d.invi || []).length ? [['invb', 'clip', 'الجرد', 'c1', (d.inv || []).some(x => x.date === d.today) ? 0 : '!']] : []);
   return A.map(([id, ic, t, c, b]) => `<button class="app" id="${id}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${t}</span></button>`).join('');
 }
 /* مدير المطبخ: كل الأصناف اللي في غير مكانها في التلاجات، ومكانها الصح */
@@ -240,7 +240,7 @@ function homeView(note) {
     <div class="units">${d.units.map(u => { const s = unitStats(u); return `<button class="unit" data-u="${esc(u.id)}"><b>${esc(u.name)}</b><span class="en">${esc(u.en)}</span>
       <div class="pills"><span class="pill">${s.n} صنف</span>${s.r ? `<span class="pill r">${s.r} منتهي</span>` : ''}${s.o ? `<span class="pill o">${s.o} قرب ينتهي</span>` : ''}${s.w ? `<span class="pill w">${s.w} في غير مكانه</span>` : ''}
       <span class="pill ${s.t === d.settings.checks.length ? 'k' : ''}">الحرارة ${s.t}/${d.settings.checks.length}</span></div></button>`; }).join('')}</div>`;
-  $('#recb').onclick = () => recipesList(); $('#rcvb').onclick = recvStart; $('#qzb').onclick = quizStart; $('#secb').onclick = photosDay; $('#ordb').onclick = () => { if (S.d.approver && (S.d.orders || []).some(o => o.status === 'مستني موافقة')) { orderStart().then(() => orderView('appr')); } else orderStart(); }; $('#shtb').onclick = sheetsMenu; $('#schb').onclick = schedChef; $('#dryb').onclick = dryStart; $('#lcb').onclick = lcStart; if ($('#layb')) $('#layb').onclick = layChef; if ($('#invb')) $('#invb').onclick = invStart; pushCard();
+  $('#recb').onclick = () => recipesList(); $('#rcvb').onclick = recvStart; $('#qzb').onclick = quizStart; $('#secb').onclick = photosDay; $('#ordb').onclick = () => { if (S.d.approver && (S.d.orders || []).some(o => o.status === 'مستني موافقة')) { orderStart().then(() => orderView('appr')); } else orderStart(); }; $('#shtb').onclick = sheetsMenu; $('#schb').onclick = schedChef; $('#dryb').onclick = dryStart; $('#lcb').onclick = lcStart; if ($('#layb')) $('#layb').onclick = layChef; if ($('#opsb')) $('#opsb').onclick = () => { modal(`<div class="hd"><h3>📊 داشبورد العمليات · ${esc(S.d.me.branchName)}</h3><button class="x" aria-label="إغلاق">×</button></div><div id="opsr"></div>`); opsDash($('#opsr'), { token: S.tok }); }; if ($('#invb')) $('#invb').onclick = invStart; pushCard();
   bindAlerts(d);
   app.querySelectorAll('.unit').forEach(b => b.onclick = () => { S.unit = b.dataset.u; S.note = ''; hpush('u'); unitView(); window.scrollTo(0, 0); });
   app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveForm(d.batches.find(x => x.id === b.dataset.mv)));
@@ -1976,7 +1976,7 @@ function adminView() {
   document.body.classList.remove('glassbg');
   const d = A.d, reqs = d.users.filter(u => u.request || u.status === 'pending' || u.status === 'renewal');
   const ordP = (d.orders || []).some(o => o.branch === A.br && o.status === 'مستني موافقة');
-  const tabs = [['dash', 'الداشبورد', 'dash', 'c4', 0], ['map', 'التلاجات', 'fridge', 'c7', 0], ['req', 'الموافقات', 'ok', 'c2', reqs.length], ['users', 'الشيفات', 'users', 'c3', 0], ['recv', 'الاستلام', 'box', 'c1', 0], ['ord', 'الطلبيات', 'leaf', 'c2', ordP ? '⏳' : 0], ['wst', 'الويست', 'trash', 'c6', 0], ['sht', 'التجهيزات والتحويل', 'sheet', 'c8', 0], ['dry', 'المعلبات والدراي', 'can', 'c5', dryNearA().length], ['lc', 'Line Check', 'ok', 'c6', 0], ['inv', 'الجرد', 'clip', 'c1', (d.inv || []).some(x => x.branch === A.br && x.date === d.today) ? 0 : '!'], ['sched', 'الجدول الأسبوعي', 'cal', 'c3', 0], ['sec', 'محاولات التصوير', 'eye', 'c5', (d.seclog || []).filter(x => x.branch === A.br && String(x.at).slice(0, 10) === d.today).length], ['photos', 'الصور', 'cam', 'c8', 0], ['quiz', 'التدريب', 'cap', 'c4', 0], ['rec', 'الريسبيهات', 'book', 'c5', 0], ['lay', 'التقسيمة', 'grid', 'c7', 0], ['log', 'السجل', 'clock', 'c6', 0]];
+  const tabs = [['dash', 'الداشبورد', 'dash', 'c4', 0], ['ops', 'داشبورد العمليات', 'dash', 'c1', 0], ['map', 'التلاجات', 'fridge', 'c7', 0], ['req', 'الموافقات', 'ok', 'c2', reqs.length], ['users', 'الشيفات', 'users', 'c3', 0], ['recv', 'الاستلام', 'box', 'c1', 0], ['ord', 'الطلبيات', 'leaf', 'c2', ordP ? '⏳' : 0], ['wst', 'الويست', 'trash', 'c6', 0], ['sht', 'التجهيزات والتحويل', 'sheet', 'c8', 0], ['dry', 'المعلبات والدراي', 'can', 'c5', dryNearA().length], ['lc', 'Line Check', 'ok', 'c6', 0], ['inv', 'الجرد', 'clip', 'c1', (d.inv || []).some(x => x.branch === A.br && x.date === d.today) ? 0 : '!'], ['sched', 'الجدول الأسبوعي', 'cal', 'c3', 0], ['sec', 'محاولات التصوير', 'eye', 'c5', (d.seclog || []).filter(x => x.branch === A.br && String(x.at).slice(0, 10) === d.today).length], ['photos', 'الصور', 'cam', 'c8', 0], ['quiz', 'التدريب', 'cap', 'c4', 0], ['rec', 'الريسبيهات', 'book', 'c5', 0], ['lay', 'التقسيمة', 'grid', 'c7', 0], ['log', 'السجل', 'clock', 'c6', 0]];
   app.innerHTML = `<div class="brs">${d.layout.map(b => `<button data-b="${esc(b.id)}" class="${b.id === A.br ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>
     ${A.off ? '<div class="warn">أوفلاين — دي آخر بيانات اتحملت. الموافقات والتقسيمة محتاجين نت.</div>' : ''}
     <h1>داشبورد التلاجات</h1><p class="m">${esc(AB().br.name)} · ${dmy(d.today)} · آخر تحديث ${esc(h12(d.nowHM))} <button class="back" id="rf" style="padding:0 8px;margin:0">تحديث ↻</button></p>
@@ -1989,7 +1989,7 @@ function adminView() {
   app.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { if (A.tab === 'dash') hpush('t'); A.tab = b.dataset.gt; adminView(); });
   if (A.tab !== 'dash') { const bb = document.createElement('button'); bb.className = 'back'; bb.id = 'tbk'; bb.textContent = '→ رجوع للداشبورد'; $('#tab').before(bb); bb.onclick = () => stepBack('t', () => { A.tab = 'dash'; adminView(); }); }
   if (A.tab === 'dash') pushAdminBind();
-  ({ sec: secTab, recv: recvTab, wst: wasteTab, sht: sheetsTab, dry: dryTab, lc: lcTab, inv: invTab, sched: schedTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
+  ({ sec: secTab, recv: recvTab, wst: wasteTab, sht: sheetsTab, dry: dryTab, lc: lcTab, inv: invTab, sched: schedTab, ord: ordersTab, photos: photosTab, quiz: quizTab, dash: dashTab, ops: () => opsDash($('#tab'), { atoken: A.tok, branch: A.br }), map: mapTab, req: () => reqTab(reqs), users: usersTab, lay: layTab, log: logTab })[A.tab]();
   const OK = { wst: ['waste'], recv: ['recv'], sht: ['prep', 'trans'] }[A.tab]; if (OK) odooBox($('#tab'), OK, { atoken: A.tok }, A.br, A.d.today);
 }
 const confirmLeave = () => { if (!A.dirty) return true; toast('احفظ التقسيمة أو دوس «إلغاء التعديلات» الأول'); return false; };
@@ -2220,6 +2220,34 @@ function layChef() {
   const C = { X: { units: d.units, batches: d.batches || [], slots: d.slots || [] }, st: LST, root: () => $('#layroot'), br: d.me.branch || 'x', auth: { token: S.tok },
     again: () => { const sc = $('#sheet').scrollTop; layEdit(C); $('#sheet').scrollTop = sc; }, done: async () => { closeM(); toast('الشيف عمر هيوصله إشعار بالتعديل'); await syncNow(); homeView(); }, qr: false };
   layEdit(C);
+}
+
+/* داشبورد العمليات: الاستلام والهالك والطلبيات — للشيف عمر ومديرين المطابخ */
+const OPS = { days: 7 };
+async function opsDash(el, auth) {
+  el.innerHTML = '<div class="hint" style="padding:16px">بيحمّل الأرقام…</div>';
+  let D; try { D = await call('opsDash', Object.assign({ days: OPS.days }, auth)); } catch (m) { el.innerHTML = `<div class="warn">${esc(m === OFFLINE ? 'الداشبورد محتاج نت' : m)}</div>`; return; }
+  const kp = (n, t, cls, sub) => `<div class="okp ${n ? cls || '' : ''}"><b>${n}</b><span>${t}</span>${sub ? `<small class="ks">${sub}</small>` : ''}</div>`;
+  const vs = (now, prev, goodDown) => { if (!prev && !now) return ''; const d = now - prev; if (!d) return 'زي الفترة اللي فاتت'; const up = d > 0; return `<span class="${up === !!goodDown ? 'tr' : 'tk'}">${up ? '▲' : '▼'} ${Math.abs(d)} عن الفترة اللي فاتت</span>`; };
+  const bars = (L, val, lbl, cls) => { if (!L.length) return '<div class="empty">مفيش</div>'; const mx = Math.max(...L.map(val)) || 1;
+    return `<div class="obars">${L.map(x => `<div class="ob"><span class="obl">${esc(x.k)}</span><span class="obt"><i class="${cls || ''}" style="width:${Math.max(4, Math.round(val(x) / mx * 100))}%"></i></span><b>${lbl(x)}</b></div>`).join('')}</div>`; };
+  const mxD = Math.max(1, ...D.day.map(x => x.r + x.w + x.o));
+  const chart = `<div class="ochart">${D.day.map(x => `<div class="oc" title="${dmy(x.d)}"><div class="ocs"><i class="r" style="height:${x.r / mxD * 100}%"></i><i class="w" style="height:${x.w / mxD * 100}%"></i><i class="o" style="height:${x.o / mxD * 100}%"></i></div>${D.days <= 7 || x.d.slice(8) % 5 === 0 ? `<small>${x.d.slice(8)}/${x.d.slice(5, 7)}</small>` : '<small>&nbsp;</small>'}</div>`).join('')}</div>
+    <div class="oleg"><span><i class="r"></i>أصناف استلام</span><span><i class="w"></i>أصناف هالك</span><span><i class="o"></i>طلبيات</span></div>`;
+  const rj = D.recv.lines ? Math.round(D.recv.rejected / D.recv.lines * 100) : 0;
+  el.innerHTML = `<div class="seg" style="margin:4px 0 10px">${[7, 30, 90].map(n => `<button data-od="${n}" class="${OPS.days === n ? 'on' : ''}">آخر ${n} يوم</button>`).join('')}</div>
+    <p class="hint">${dmy(D.from)} ← ${dmy(D.to)} · المقارنة بنفس المدة اللي قبلها</p>
+    <div class="card"><h3 class="oh">📈 الحركة اليومية</h3>${chart}</div>
+    <h2>📦 الاستلام</h2><div class="okps">${kp(D.recv.receipts, 'استلام')}${kp(D.recv.lines, 'صنف اتستلم')}${kp(D.recv.rejected, 'صنف مرفوض', 'r', rj + '% · ' + vs(D.recv.rejected, D.recv.prevRejected, true))}${kp(D.recv.brandBad, 'براند مختلف', 'o')}${kp(D.recv.tempBad, 'حرارة غلط', 'r')}</div>
+    <div class="card"><h3 class="oh">الموردين (أصناف · مرفوض)</h3>${bars(D.recv.bySup, x => x.n, x => x.n + (x.rej ? ` · <span class="tr">${x.rej}✖</span>` : ''))}</div>
+    ${D.recv.topRej.length ? `<div class="card"><h3 class="oh">أكتر أصناف اترفضت</h3>${bars(D.recv.topRej, x => x.n, x => x.n + ' مرة', 'r')}</div>` : ''}
+    <h2>🗑 الهالك</h2><div class="okps">${kp(D.waste.lines, 'صنف هالك', 'r', vs(D.waste.lines, D.waste.prevLines, true))}${kp(D.waste.sheets, 'شيت هالك')}</div>
+    <div class="card"><h3 class="oh">أكتر أصناف بتتهلك (الكمية)</h3>${bars(D.waste.top, x => x.n, x => `${fmtN(x.q)} ${esc(x.unit)} <small>(${x.n} مرة)</small>`, 'r')}</div>
+    <div class="card"><h3 class="oh">أسباب الهالك</h3>${bars(D.waste.reasons, x => x.n, x => x.n + ' مرة', 'o')}</div>
+    <h2>🥬 الطلبيات</h2><div class="okps">${kp(D.orders.orders, 'طلبية', '', vs(D.orders.orders, D.orders.prev))}${kp(D.orders.pending, 'مستنية موافقة', 'o')}${kp(D.orders.approved, 'اتوافق عليها')}${kp(D.orders.rejected, 'اترفضت', 'r')}${kp(D.orders.edited, 'صنف اتعدّل بعد الموافقة', 'w')}</div>
+    <div class="card"><h3 class="oh">أكتر أصناف بتتطلب</h3>${bars(D.orders.top, x => x.q, x => `${fmtN(x.q)} ${esc(x.unit)}`)}</div>
+    <div class="card"><h3 class="oh">الموردين</h3>${bars(D.orders.bySup, x => x.n, x => x.n + ' صنف')}</div>`;
+  el.querySelectorAll('[data-od]').forEach(b => b.onclick = () => { OPS.days = +b.dataset.od; opsDash(el, auth); });
 }
 
 function qrView(u) {
