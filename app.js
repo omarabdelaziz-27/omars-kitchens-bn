@@ -1300,22 +1300,26 @@ function expRanges(today) {
   const mS = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1)), pmS = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 1, 1)), pmE = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 0));
   return [['الأسبوع اللي فات', f(lwS), f(lwE)], ['الأسبوع ده', f(ws), today], ['الشهر اللي فات', f(pmS), f(pmE)], ['الشهر ده', f(mS), today]];
 }
+const XK = [['waste', 'trash', 'الهالك', 'c6'], ['trans', 'swap', 'التحويلات', 'c3'], ['prep', 'pot', 'التجهيزات', 'c1'], ['orders', 'leaf', 'الطلبيات', 'c2'], ['recv', 'box', 'الاستلام', 'c5']];
 function exportBox(el, auth, branch, today) {
   const R = expRanges(today);
-  el.innerHTML = `<div class="card"><h3 style="margin:0 0 4px">⬇ تنزيل السجلات (Excel)</h3><p class="hint" style="margin:0 0 8px">الاستلام والويست والتحويلات والتجهيزات، مع ملخص لكل صنف — عشان شيت العجز والزيادة.</p>
+  el.innerHTML = `<div class="card"><h3 style="margin:0 0 4px">⬇ تنزيل السجلات (Excel)</h3><p class="hint" style="margin:0 0 8px">الهالك والتحويلات والتجهيزات والطلبيات والاستلام — كل ملف فيه ملخص لكل صنف، عشان شيت العجز والزيادة.</p>
     <div class="row" style="flex-wrap:wrap;gap:6px">${R.map((r, i) => `<button class="mini" data-xr="${i}">${r[0]}</button>`).join('')}</div>
     <div class="row"><div class="grow"><label>من</label><input type="date" id="xf" value="${R[0][1]}" max="${today}"></div><div class="grow"><label>إلى</label><input type="date" id="xt" value="${R[0][2]}" max="${today}"></div></div>
-    <div id="xm" hidden></div><button class="btn w" id="xgo" style="margin-top:10px">⬇ نزّل ملف Excel</button></div>`;
+    <p class="hint" style="margin:10px 0 6px">اختار تنزّل إيه — كل واحدة في ملف لوحدها:</p>
+    <div class="springboard sb4 xk">${XK.map(([k, ic, t, c]) => `<button class="app" data-xk="${k}"><span class="ai ${c}">${ico(ic)}</span><span class="at">${t}</span></button>`).join('')}</div>
+    <div id="xm" hidden></div><button class="btn o w" data-xk="all" style="margin-top:8px">⬇ الكل في ملف واحد (مع الملخص)</button></div>`;
   el.querySelectorAll('[data-xr]').forEach(b => b.onclick = () => { const r = R[+b.dataset.xr]; el.querySelector('#xf').value = r[1]; el.querySelector('#xt').value = r[2]; });
-  el.querySelector('#xgo').onclick = async () => {
-    const b = el.querySelector('#xgo'), from = el.querySelector('#xf').value, to = el.querySelector('#xt').value;
+  el.querySelectorAll('[data-xk]').forEach(b => b.onclick = async () => {
+    const kind = b.dataset.xk, from = el.querySelector('#xf').value, to = el.querySelector('#xt').value;
     if (!navigator.onLine) return errBox('xm', 'التنزيل محتاج نت');
-    b.disabled = true; b.textContent = '⏳ بيجهّز الملف…';
-    try { const r = await call('exportData', Object.assign({ branch, from, to }, auth)); await loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); const name = xlsxBuild(r); toast('اتنزل ' + name); }
-    catch (m) { errBox('xm', m); } b.disabled = false; b.textContent = '⬇ نزّل ملف Excel';
-  };
+    if (el.dataset.busy) return; el.dataset.busy = 1; b.classList.add('on'); const t0 = b.querySelector('.at') || b, old = t0.textContent; t0.textContent = '⏳ بيجهّز…';
+    try { const r = await call('exportData', Object.assign({ branch, from, to, kind }, auth)); await loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); const name = xlsxBuild(r, kind); toast('اتنزل ' + name); }
+    catch (m) { errBox('xm', m); } delete el.dataset.busy; b.classList.remove('on'); t0.textContent = old;
+  });
 }
-function xlsxBuild(r) {
+function xlsxBuild(r, kind) {
+  kind = kind || 'all';
   const X = window.XLSX, wb = X.utils.book_new(), title = `${r.branch} · من ${dmy(r.from)} إلى ${dmy(r.to)}`;
   const sign = [[], ['Approved by / اعتماد:'], ['Omar Abd El-Aziz – Executive Chef']];
   const nz = v => typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
@@ -1328,7 +1332,22 @@ function xlsxBuild(r) {
   r.prep.forEach(x => put('', x[1], x[3], 'prep', x[2]));
   const rd = n => Math.round(n * 1000) / 1000;
   const sum = Object.values(S).sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(s => [s.code, s.name, s.unit, rd(s.recv), rd(s.rej), rd(s.waste), rd(s.trans), rd(s.prep)]);
+  const SH = {
+    recv: () => add('الاستلام', ['التاريخ', 'المورد', 'الفاتورة', 'كود', 'الصنف', 'الكمية', 'الوحدة', 'النتيجة', 'الصلاحية', 'ملاحظة', 'الشيف', 'اتعدّل من القراءة؟'], r.recv, [11, 18, 12, 8, 26, 8, 8, 9, 11, 20, 14, 12]),
+    waste: () => add('الهالك', ['التاريخ', 'كود', 'الصنف', 'الكمية', 'الوحدة', 'السبب', 'الشيف', 'اتعدّل من القراءة؟'], r.waste, [11, 8, 26, 8, 8, 24, 14, 12]),
+    trans: () => add('التحويلات', ['التاريخ', 'كود', 'الصنف', 'الكمية', 'الوحدة', 'من', 'إلى', 'ملاحظة', 'الشيف', 'اتعدّل من القراءة؟'], r.trans, [11, 8, 26, 8, 8, 12, 12, 20, 14, 12]),
+    prep: () => add('التجهيزات', ['التاريخ', 'التجهيزة', 'الكمية', 'الوحدة', 'المكان', 'تاريخ الانتهاء', 'الشيف', 'اتعدّل من القراءة؟'], r.prep, [11, 26, 8, 8, 32, 12, 14, 12]),
+    orders: () => add('الطلبيات', ['التاريخ', 'رقم الطلبية', 'المورد', 'كود', 'الصنف', 'الوحدة', 'الكمية المطلوبة', 'بعد الموافقة', 'الحالة', 'الشيف', 'وافق عليها', 'تعديلات'], r.orders || [], [11, 14, 18, 8, 26, 8, 10, 10, 12, 14, 14, 30]) };
+  const LBL = { recv: 'Receiving', waste: 'Waste', trans: 'Transfers', prep: 'Prep', orders: 'Orders' };
+  if (kind !== 'all') {
+    const T = {}, rowsK = { recv: (r.recv || []).filter(x => x[7] !== 'مرفوض').map(x => [x[3], x[4], x[6], x[5]]), waste: (r.waste || []).map(x => [x[1], x[2], x[4], x[3]]), trans: (r.trans || []).map(x => [x[1], x[2], x[4], x[3]]), prep: (r.prep || []).map(x => ['', x[1], x[3], x[2]]), orders: (r.orders || []).filter(x => x[8] !== 'اترفض' && x[8] !== 'اتشال').map(x => [x[3], x[4], x[5], x[7] !== '' ? x[7] : x[6]]) }[kind];
+    rowsK.forEach(([c, n, u, q]) => { const k = key(c, n, u); T[k] = T[k] || [c || '', n, u, 0, 0]; T[k][3] += Number(q) || 0; T[k][4]++; });
+    add('الملخص', ['كود', 'الصنف', 'الوحدة', 'إجمالي الكمية', 'عدد المرات'], Object.values(T).sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'ar')).map(x => [x[0], x[1], x[2], rd(x[3]), x[4]]), [8, 30, 8, 14, 10]);
+    SH[kind]();
+    const nm = `Brown Nose ${r.branch} ${LBL[kind]} ${r.from} to ${r.to}.xlsx`; X.writeFile(wb, nm); return nm;
+  }
   add('الملخص', ['كود', 'الصنف', 'الوحدة', 'استلام (مقبول)', 'مرفوض', 'ويست/هالك', 'تحويل', 'تجهيز'], sum, [8, 30, 8, 14, 10, 12, 10, 10]);
+  SH.orders();
   add('الاستلام', ['التاريخ', 'المورد', 'الفاتورة', 'كود', 'الصنف', 'الكمية', 'الوحدة', 'النتيجة', 'الصلاحية', 'ملاحظة', 'الشيف', 'اتعدّل من القراءة؟'], r.recv, [11, 18, 12, 8, 26, 8, 8, 9, 11, 20, 14, 12]);
   add('الويست', ['التاريخ', 'كود', 'الصنف', 'الكمية', 'الوحدة', 'السبب', 'الشيف', 'اتعدّل من القراءة؟'], r.waste, [11, 8, 26, 8, 8, 24, 14, 12]);
   add('التحويلات', ['التاريخ', 'كود', 'الصنف', 'الكمية', 'الوحدة', 'من', 'إلى', 'ملاحظة', 'الشيف', 'اتعدّل من القراءة؟'], r.trans, [11, 8, 26, 8, 8, 12, 12, 20, 14, 12]);
