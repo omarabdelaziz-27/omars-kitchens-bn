@@ -213,7 +213,7 @@ function homeApps(d) {
   const qz = weekQuizDone(d) ? 0 : 1;
   const apN = d.approver ? new Set((d.orders || []).filter(o => o.status === 'مستني موافقة').map(o => o.id)).size : 0;
   const dryN = dryNear(d).length;
-  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['shtb', 'sheet', 'تصوير الشيتات', 'c8', (d.gq || []).filter(j => j.status === 'اتقرا').length], ['dryb', 'can', 'المعلبات والدراي', 'c5', dryN], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c7', 0], ['schb', 'cal', 'جدول الأسبوع', 'c3', 0], ['lcb', 'ok', 'Line Check', 'c6', lcPend(d).length]].concat(d.approver && (d.invi || []).length ? [['invb', 'clip', 'الجرد', 'c1', (d.inv || []).some(x => x.date === d.today) ? 0 : '!']] : []);
+  const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['shtb', 'sheet', 'تصوير الشيتات', 'c8', (d.gq || []).filter(j => j.status === 'اتقرا').length], ['dryb', 'can', 'المعلبات والدراي', 'c5', dryN], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c7', 0], ['schb', 'cal', 'جدول الأسبوع', 'c3', 0], ['lcb', 'ok', 'Line Check', 'c6', lcPend(d).length]].concat(d.canInv && (d.invi || []).length ? [['invb', 'clip', 'الجرد', 'c1', (d.inv || []).some(x => x.date === d.today) ? 0 : '!']] : []);
   return A.map(([id, ic, t, c, b]) => `<button class="app" id="${id}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${t}</span></button>`).join('');
 }
 function homeView(note) {
@@ -888,11 +888,26 @@ function dryStart() {
     <p class="hint">صوّر الجزء اللي عليه تاريخ الإنتاج والانتهاء، والسيستم هيقراه وينبّهك قبل الانتهاء بـ ${d.dryDays || 7} أيام. استخدم الأقدم انتهاءً الأول.</p>
     <button class="btn w" id="dnew">📷 + صنف جديد</button>
     <h4 class="rh">في المخزن (${L.length})</h4>
-    <div class="list">${L.map((x, i) => `<div class="li"><span class="grow" style="text-align:start"><b>${esc(x.item)}</b><small>${esc(x.qty)} ${esc(x.unit || '')}${x.prod ? ' · إنتاج ' + dmy(x.prod) : ''} · ${esc(x.by)}</small></span>${i === 0 ? '<span class="fifo">استخدم الأول</span>' : ''}${dryPill(x, d)}<div class="row" style="gap:6px;width:100%;margin-top:6px">${x.photo ? `<button class="mini" data-img="${esc(x.photo)}">📷</button>` : ''}<button class="mini" data-dd="${esc(x.id)}" data-op="done">خلص ✔</button><button class="mini" data-dd="${esc(x.id)}" data-op="waste">اتشال هالك</button></div></div>`).join('') || '<div class="empty">لسه مفيش أصناف متسجلة</div>'}</div><div id="am" hidden></div>`);
+    <div class="list">${L.map((x, i) => `<div class="li"><span class="grow" style="text-align:start"><b>${esc(x.item)}</b><small>${esc(x.qty)} ${esc(x.unit || '')}${x.prod ? ' · إنتاج ' + dmy(x.prod) : ''} · ${esc(x.by)}</small></span>${i === 0 ? '<span class="fifo">استخدم الأول</span>' : ''}${dryPill(x, d)}<div class="row" style="gap:6px;width:100%;margin-top:6px">${x.photo ? `<button class="mini" data-img="${esc(x.photo)}">📷</button>` : ''}<button class="mini" data-de="${esc(x.id)}">✏ التواريخ</button><button class="mini" data-dd="${esc(x.id)}" data-op="done">خلص ✔</button><button class="mini" data-dd="${esc(x.id)}" data-op="waste">اتشال هالك</button></div></div>`).join('') || '<div class="empty">لسه مفيش أصناف متسجلة</div>'}</div><div id="am" hidden></div>`);
   $('#dnew').onclick = () => { DR = { b64: '', item: '', qty: '', unit: 'علبة', prod: '', exp: '' }; dryForm(); };
   $('#sheet').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, 'تاريخ الصنف'));
+  $('#sheet').querySelectorAll('[data-de]').forEach(b => b.onclick = () => dryEditForm(L.find(x => x.id === b.dataset.de)));
   $('#sheet').querySelectorAll('[data-dd]').forEach(b => b.onclick = async () => { if (!navigator.onLine) return toast('محتاج نت');
     b.disabled = true; try { await call('dryDone', { token: S.tok, id: b.dataset.dd, op: b.dataset.op }); await syncNow(); dryStart(); } catch (m) { b.disabled = false; errBox('am', m); } });
+}
+function dryEditForm(x) {
+  modal(`<div class="hd"><h3>✏ ${esc(x.item)}</h3><button class="x" aria-label="إغلاق">×</button></div>
+    <p class="hint">عدّل التاريخ لو القراية غلطت أو اتكتب غلط. التعديل بيتسجل باسمك.</p>
+    ${x.photo ? `<button class="mini" id="dei">📷 شوف صورة التاريخ</button>` : ''}
+    <div class="row"><div class="grow"><label>تاريخ الإنتاج</label><input type="date" id="ep" value="${esc(x.prod || '')}"></div><div class="grow"><label>تاريخ الانتهاء</label><input type="date" id="ee" value="${esc(x.exp)}"></div></div>
+    <label>الكمية (${esc(x.unit || '')})</label><input id="eq" type="number" inputmode="decimal" min="0" step="any" value="${esc(x.qty)}">
+    ${x.edits ? `<p class="hint">تعديلات قبل كده: ${esc(x.edits)}</p>` : ''}<div id="am" hidden></div><button class="btn w" id="ego" style="margin-top:12px">حفظ التعديل</button>`);
+  $('#sheet').querySelector('.x').onclick = dryStart;
+  if ($('#dei')) $('#dei').onclick = () => showImg(x.photo, 'تاريخ الصنف');
+  $('#ego').onclick = async () => { const p = $('#ep').value, e = $('#ee').value, q = $('#eq').value;
+    if (!e) return errBox('am', 'اكتب تاريخ الانتهاء'); if (p && p > e) return errBox('am', 'تاريخ الإنتاج بعد الانتهاء!'); if (q !== '' && !(num(q) >= 0)) return errBox('am', 'الكمية لازم تكون رقم');
+    if (!navigator.onLine) return errBox('am', 'محتاج نت'); const b = $('#ego'); b.disabled = true;
+    try { const r = await call('dryEdit', { token: S.tok, id: x.id, prod: p, exp: e, qty: q }); toast(r.same ? 'مفيش تغيير' : 'اتعدّل ✔'); await syncNow(); dryStart(); } catch (m) { b.disabled = false; errBox('am', m); } };
 }
 async function dryForm() {
   if (typeof RV !== 'undefined' && !RV.items.length && navigator.onLine) { try { await loadItems(true); } catch (e) { } }
@@ -1031,7 +1046,7 @@ function invPanel(o) {
   const un = it => INV.u[it.item] || (curOf(it) || {}).unit || it.unit;
   const diff = it => { const p = prevOf(it), v = q(it); if (!p || v === '' || p.unit !== un(it)) return ''; return Math.round((num(v) - num(p.qty)) * 1000) / 1000; };
   const days = [...new Set(o.inv.filter(x => x.kind !== 'شهري').map(x => x.date))].sort().slice(-7);
-  const seg = `<div class="seg"><button data-it="cnt" class="${INV.tab === 'cnt' ? 'on' : ''}">الجرد اليومي</button><button data-it="mon" class="${M ? 'on' : ''}">الجرد الشهري</button><button data-it="his" class="${INV.tab === 'his' ? 'on' : ''}">آخر 7 أيام</button></div>`;
+  const seg = `<div class="seg"><button data-it="cnt" class="${INV.tab === 'cnt' ? 'on' : ''}">الجرد اليومي</button>${o.noMonthly ? '' : `<button data-it="mon" class="${M ? 'on' : ''}">الجرد الشهري</button>`}<button data-it="his" class="${INV.tab === 'his' ? 'on' : ''}">آخر 7 أيام</button></div>`;
   const body = INV.tab === 'his' ? seg + (days.length ? `<div class="hscroll"><table class="rt invh"><tr><th>الصنف</th>${days.map(x => `<th>${esc(dmy(x))}</th>`).join('')}</tr>${o.items.map(it => `<tr><td>${esc(it.item)}</td>${days.map((x, i) => { const DR = o.inv.filter(y => y.kind !== 'شهري'), r = DR.find(y => y.item === it.item && y.date === x), p = i ? DR.find(y => y.item === it.item && y.date === days[i - 1]) : null, dd = r && p && r.unit === p.unit ? num(r.qty) - num(p.qty) : null;
       return `<td>${r ? esc(fmtN(r.qty)) + `<small>${esc(r.unit)}</small>` + (dd != null ? `<small class="${dd < 0 ? 'neg' : ''}">${dd > 0 ? '+' : ''}${esc(fmtN(dd))}</small>` : '') : '—'}</td>`; }).join('')}</tr>`).join('')}</table></div>` : '<div class="empty">لسه مفيش جرد متسجل</div>')
     : seg + (M ? `<p class="hint">جرد شهر <b>${esc(monTxt(ym))}</b> — كل خامات المطبخ بكود أودو، وبيتقارن بجرد الشهر اللي فات. لو حفظت تاني في نفس الشهر هيتسجل مكانه.</p><input id="ivf" type="search" placeholder="🔍 دوّر باسم الصنف أو الكود" autocomplete="off" style="margin-bottom:8px">` : `<div class="row"><div class="grow"><label>تاريخ الجرد</label><input type="date" id="ivd" value="${esc(INV.date)}" max="${esc(o.today)}"></div></div>`) + `
@@ -1059,7 +1074,7 @@ function invPanel(o) {
     catch (m) { b.disabled = false; b.textContent = 'حفظ الجرد'; errBox('am', m); } };
 }
 function invStart() { INV.date = ''; INV.v = {}; INV.u = {}; INV.tab = 'cnt'; invChef(); }
-function invChef() { const d = S.d; invPanel({ items: d.invi || [], itemsM: d.invm || [], inv: d.inv || [], today: d.today, units: d.lcUnits || [], auth: { token: S.tok }, title: 'الجرد · ' + d.me.branchName, reload: async () => { await syncNow(); invChef(); } }); }
+function invChef() { const d = S.d; invPanel({ noMonthly: !d.invMonthly, items: d.invi || [], itemsM: d.invm || [], inv: d.inv || [], today: d.today, units: d.lcUnits || [], auth: { token: S.tok }, title: 'الجرد · ' + d.me.branchName, reload: async () => { await syncNow(); invChef(); } }); }
 
 /* الأدمن */
 function lcTab() {
