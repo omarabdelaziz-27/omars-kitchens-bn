@@ -222,12 +222,20 @@ function homeApps(d) {
   const A = [['rcvb', 'box', 'استلام', 'c1', 0], ['ordb', 'leaf', 'طلبية خضار', 'c2', apN || (ordPend ? '⏳' : 0)], ['shtb', 'sheet', 'تصوير الشيتات', 'c8', (d.gq || []).filter(j => j.status === 'اتقرا').length], ['dryb', 'can', 'المعلبات والدراي', 'c5', dryN], ['secb', 'cam', 'صور الأقسام', 'c3', secMiss], ['qzb', 'cap', 'اختبار الأسبوع', 'c4', qz], ['recb', 'book', 'الريسبيهات', 'c7', 0], ['schb', 'cal', 'جدول الأسبوع', 'c3', 0], ['lcb', 'ok', 'Line Check', 'c6', lcPend(d).length]].concat(d.approver ? [['layb', 'grid', 'رصة التلاجات', 'c2', 0]] : []).concat(d.canInv && (d.invi || []).length ? [['invb', 'clip', 'الجرد', 'c1', (d.inv || []).some(x => x.date === d.today) ? 0 : '!']] : []);
   return A.map(([id, ic, t, c, b]) => `<button class="app" id="${id}"><span class="ai ${c}">${ico(ic)}${b ? `<b class="badge">${b}</b>` : ''}</span><span class="at">${t}</span></button>`).join('');
 }
+/* مدير المطبخ: كل الأصناف اللي في غير مكانها في التلاجات، ومكانها الصح */
+function misplacedHTML(d) {
+  const L = d.batches.map(b => ({ b, h: homeOf(d.slots, b.item, b.slot) })).filter(x => x.h.length); if (!L.length) return '';
+  const where = b => { const s = d.slots.find(x => x.id === b.slot); return s ? s.full : (b.unitName || '') + ' · ' + (b.slotName || ''); };
+  return `<details class="warn mis"><summary><b>📍 أصناف في غير مكانها (${L.length})</b> — دوس عشان تشوفهم</summary>${L.map(({ b, h }) => `<div class="batch" style="margin-top:8px"><div class="top"><b>${esc(b.item)}</b><span class="q">${esc(b.qty)} ${esc(b.uom)}</span></div>
+    <div class="meta">❌ موجود في: ${esc(where(b))}<br>✅ مكانه الصح: ${esc(h.map(s => s.full).join(' أو '))}${b.by ? '<br>حطه: ' + esc(b.by) : ''}</div><div class="acts"><button class="btn" data-mv="${esc(b.id)}">نقل لمكانه</button></div></div>`).join('')}</details>`;
+}
 function homeView(note) {
   document.body.classList.remove('glassbg');
   const d = S.d, orph = orphansOf(d);
   app.innerHTML = `${alertsHTML(d)}<h1>اختار التلاجة</h1><p class="m">${esc(d.me.branchName)} · أو امسح الـ QR اللي على باب التلاجة.</p>
     <div class="springboard">${homeApps(d)}</div>
     ${note ? `<div class="warn">${esc(note)}</div>` : ''}
+    ${d.approver ? misplacedHTML(d) : ''}
     ${orph.length ? `<div class="warn"><b>أصناف من غير مكان (${orph.length})</b><br>الخانات بتاعتها اتشالت من التقسيمة. انقلها لمكانها الجديد.${orph.map(b => `<div class="batch" style="margin-top:8px"><div class="top"><b>${esc(b.item)}</b><span class="q">${esc(b.qty)} ${esc(b.uom)}</span></div><div class="meta">كانت في: ${esc(b.slotName)}</div><div class="acts"><button class="btn" data-mv="${esc(b.id)}">نقل</button><button class="btn r" data-out="${esc(b.id)}">هالك</button></div></div>`).join('')}</div>` : ''}
     <div class="units">${d.units.map(u => { const s = unitStats(u); return `<button class="unit" data-u="${esc(u.id)}"><b>${esc(u.name)}</b><span class="en">${esc(u.en)}</span>
       <div class="pills"><span class="pill">${s.n} صنف</span>${s.r ? `<span class="pill r">${s.r} منتهي</span>` : ''}${s.o ? `<span class="pill o">${s.o} قرب ينتهي</span>` : ''}${s.w ? `<span class="pill w">${s.w} في غير مكانه</span>` : ''}
