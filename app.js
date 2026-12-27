@@ -236,6 +236,7 @@ function homeView(note) {
     <div class="springboard">${homeApps(d)}</div>
     ${note ? `<div class="warn">${esc(note)}</div>` : ''}
     ${d.approver ? misplacedHTML(d) : ''}
+    ${d.approver ? `<details class="tevw"><summary class="warn" style="cursor:pointer;background:var(--card)!important;color:inherit"><b>🌡 تقييم الحرارة النهارده</b> — دوس عشان تشوف كل تلاجة في المواعيد التلاتة</summary>${tempEvalHTML(d.units, d.temps || [], d.settings.checks, d.today, d.today, d.settings, '')}</details>` : ''}
     ${orph.length ? `<div class="warn"><b>أصناف من غير مكان (${orph.length})</b><br>الخانات بتاعتها اتشالت من التقسيمة. انقلها لمكانها الجديد.${orph.map(b => `<div class="batch" style="margin-top:8px"><div class="top"><b>${esc(b.item)}</b><span class="q">${esc(b.qty)} ${esc(b.uom)}</span></div><div class="meta">كانت في: ${esc(b.slotName)}</div><div class="acts"><button class="btn" data-mv="${esc(b.id)}">نقل</button><button class="btn r" data-out="${esc(b.id)}">هالك</button></div></div>`).join('')}</div>` : ''}
     <div class="units">${d.units.map(u => { const s = unitStats(u); return `<button class="unit" data-u="${esc(u.id)}"><b>${esc(u.name)}</b><span class="en">${esc(u.en)}</span>
       <div class="pills"><span class="pill">${s.n} صنف</span>${s.r ? `<span class="pill r">${s.r} منتهي</span>` : ''}${s.o ? `<span class="pill o">${s.o} قرب ينتهي</span>` : ''}${s.w ? `<span class="pill w">${s.w} في غير مكانه</span>` : ''}
@@ -289,6 +290,7 @@ function slotView(id) {
       : '<div class="empty">الخانة دي فاضية</div>'}
     <br><button class="btn w" id="addb">+ دخول صنف في الخانة دي</button>`);
   $('#addb').onclick = () => addForm(sl);
+  $('#sheet').querySelectorAll('.batch .meta').forEach((m, i) => { m.style.cursor = 'pointer'; m.insertAdjacentHTML('beforeend', ' <b class="tk">· التفاصيل ›</b>'); m.onclick = () => batchDetail(bs[i], { today: d.today, slots: d.slots, moves: d.moves || [], back: () => slotView(id) }); });
   $('#sheet').querySelectorAll('[data-rc]').forEach(x => x.onclick = () => recipeView(x.dataset.rc, () => slotView(id)));
   $('#sheet').querySelectorAll('[data-a]').forEach(x => x.onclick = () => {
     const b = d.batches.find(y => y.id === x.dataset.b);
@@ -2126,16 +2128,52 @@ function batchInfo(b, back) {
   if (r) $('#brec').onclick = () => recipeView(r.id, () => batchInfo(b, back));
 }
 
+/* تقييم الحرارة: كل تلاجة × المواعيد التلاتة — أخضر سليم، أحمر برا الرينج، أصفر ناقص */
+function tempEvalHTML(units, temps, checks, day, today, set, sel) {
+  const now = nowHM(), ok = t => t.ok === 'نعم';
+  let good = 0, bad = 0, miss = 0;
+  const rows = units.map(u => { const cells = checks.map(c => { const rs = temps.filter(t => t.unit === u.id && t.check === c && (t.date || today) === day), t = rs[rs.length - 1];
+      if (t) { ok(t) ? good++ : bad++; return `<td class="${ok(t) ? 'k' : 'r'}" title="${esc(t.by || '')}${t.action ? ' · ' + esc(t.action) : ''}">${tv(t.value)}${ok(t) ? '' : ' ⚠'}<small>${esc(t.by ? String(t.by).split(' ')[0] : '')}</small></td>`; }
+      if (day < today || c <= now) { miss++; return '<td class="m tmiss">ناقص</td>'; } return '<td class="m">لسه</td>'; });
+    const n = cells.filter(x => /class="k"/.test(x)).length, rr = cells.some(x => /class="r"/.test(x)), mm = cells.some(x => /tmiss/.test(x));
+    return `<tr><td><b>${esc(u.name)}</b><br><small>${u.kind === 'freezer' ? '≤ ' + set.freezer_max : set.fridge_min + ' → ' + set.fridge_max}°م</small></td>${cells.join('')}<td>${rr ? '<span class="pill r">فيه مشكلة</span>' : mm ? '<span class="pill o">ناقص</span>' : n === checks.length ? '<span class="pill k">ممتاز</span>' : '<span class="pill">لسه</span>'}</td></tr>`; }).join('');
+  const tot = good + bad + miss, pct = tot ? Math.round(good / tot * 100) : 0;
+  return `<div class="card tev"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;flex:1">🌡 تقييم الحرارة</h3>${sel || ''}</div>
+    <div class="okps" style="margin:8px 0"><div class="okp ${pct < 80 ? 'o' : ''}"><b>${pct}%</b><span>قراءات سليمة</span></div><div class="okp ${bad ? 'r' : ''}"><b>${bad}</b><span>برا الرينج</span></div><div class="okp ${miss ? 'o' : ''}"><b>${miss}</b><span>قراءة ناقصة</span></div></div>
+    <div class="scroll"><table class="rt"><tr><th>التلاجة</th>${checks.map(c => `<th>${esc(h12(c))}</th>`).join('')}<th>التقييم</th></tr>${rows}</table></div>
+    <p class="hint" style="margin:6px 0 0">⚠ = برا الرينج · «ناقص» = الميعاد عدّى ومحدش سجّل.</p></div>`;
+}
+/* تفاصيل أي صنف متخزن */
+function batchDetail(b, ctx) {
+  const t = ctx.today, h = homeOf(ctx.slots, b.item, b.slot), st = h.length ? 'w' : status(b, t), age = dayDiff(t, b.prep);
+  const row = (k, v) => v !== '' && v != null ? `<div class="spr"><small>${k}</small><span>${v}</span></div>` : '';
+  const mv = (ctx.moves || []).filter(m => m.batch === b.id).slice(0, 12);
+  modal(`<div class="hd"><h3>${esc(b.item)}</h3><button class="x" aria-label="إغلاق">×</button></div>${ctx.back ? '<button class="back" id="bdb">→ رجوع</button>' : ''}
+    <div class="batch ${st}" style="margin-bottom:10px"><div class="top"><b>${esc(b.qty)} ${esc(b.uom)}</b><span class="pill ${st === 'r' ? 'r' : st === 'o' ? 'o' : st === 'w' ? 'w' : 'k'}">${esc(leftTxt(b, t))}</span></div></div>
+    <div class="spec" style="padding:8px 12px">${row('📍 المكان', esc((b.unitName || '') + ' · ' + (b.slotName || '')))}${h.length ? row('✅ مكانه الصح', esc(h.map(x => x.full).join(' أو '))) : ''}
+      ${row('🏷 النوع', esc(b.cat))}${row('🍳 الإنتاج / الاستلام', dmy(b.prep) + (age >= 0 ? ` <small>(من ${age} يوم)</small>` : ''))}${row('⏳ الانتهاء', dmy(b.exp))}
+      ${row('📐 الصلاحية اتحسبت من', esc(b.expSrc))}${row('👨‍🍳 سجّله', esc(b.by))}${row('🕒 وقت التسجيل', esc(h12(b.at)))}</div>
+    ${mv.length ? `<h4 class="rh">🔁 حركة الصنف</h4><div class="list">${mv.map(m => `<div class="li"><span class="grow" style="text-align:start"><b>${esc(m.type)}</b> ${m.qty !== '' ? esc(m.qty) + ' ' + esc(m.uom || '') : ''}<br><small>${esc(m.by)} · ${esc(h12(m.at))}${m.note ? ' · ' + esc(m.note) : ''}</small></span></div>`).join('')}</div>` : ''}
+    ${recFor(b.item) ? `<button class="btn w rc" id="bdr" style="margin-top:10px">📖 الريسبي</button>` : ''}`);
+  if (ctx.back) { $('#bdb').onclick = ctx.back; $('#sheet').querySelector('.x').onclick = ctx.back; }
+  if ($('#bdr')) $('#bdr').onclick = () => recipeView(recFor(b.item).id, () => batchDetail(b, ctx));
+}
+const TEV = { day: '' };
 function mapTab() {
   const X = AB(), t = A.d.today;
-  $('#tab').innerHTML = `<p class="m">اللي متخزن فعلاً جوه كل خانة. البنفسجي = صنف في غير مكانه.</p>
+  const days = [...new Set((A.d.temps || []).filter(x => x.branch === A.br).map(x => x.date))].concat([t]).filter(Boolean).sort().reverse().filter((x, i, a) => a.indexOf(x) === i).slice(0, 7);
+  if (!TEV.day || days.indexOf(TEV.day) < 0) TEV.day = t;
+  const sel = `<select id="tevd" style="width:auto;margin:0">${days.map(x => `<option value="${x}" ${x === TEV.day ? 'selected' : ''}>${x === t ? 'النهارده' : dmy(x)}</option>`).join('')}</select>`;
+  $('#tab').innerHTML = tempEvalHTML(X.units, (A.d.temps || []).filter(x => x.branch === A.br), A.d.settings.checks, TEV.day, t, A.d.settings, sel) + `<p class="m">اللي متخزن فعلاً جوه كل خانة — دوس على أي صنف تشوف كل تفاصيله. البنفسجي = صنف في غير مكانه.</p>
     <div class="legend" style="margin-top:0"><span><i style="background:var(--g)"></i>فيه أصناف</span><span><i style="background:var(--or)"></i>ينتهي النهارده/بكره</span><span><i style="background:var(--red)"></i>منتهي</span><span><i style="background:#7b4fb3"></i>في غير مكانه</span></div>` +
     X.units.map(u => `<div class="ucard amap" data-unit="${esc(u.id)}"><h3>${esc(u.name)} <span class="pill">${X.batches.filter(b => b.unit === u.id).length} صنف</span></h3>${fridgeHTML(u, bx => {
       const bs = X.batches.filter(b => b.slot === bx.id).sort((a, b) => a.exp < b.exp ? -1 : 1);
       const cl = b => homeOf(X.slots, b.item, b.slot).length ? 'w' : status(b, t);
       const st = bs.some(b => cl(b) === 'r') ? 'r' : bs.some(b => cl(b) === 'w') ? 'w' : bs.some(b => cl(b) === 'o') ? 'o' : bs.length ? 'has' : '';
-      return `<div class="box ${st}"><b>${esc(bx.label)}</b>${bs.length ? bs.map(b => `<div class="it ${cl(b)}">${esc(b.item)} <i>${esc(b.qty)} ${esc(b.uom)} · ${dmy(b.exp)}${cl(b) === 'w' ? ' · غلط' : ''}</i></div>`).join('') : '<div class="it"><i>فاضي</i></div>'}</div>`;
+      return `<div class="box ${st}"><b>${esc(bx.label)}</b>${bs.length ? bs.map(b => `<button class="it ${cl(b)}" data-bd="${esc(b.id)}">${esc(b.item)} <i>${esc(b.qty)} ${esc(b.uom)} · إنتاج ${dmy(b.prep)} · انتهاء ${dmy(b.exp)}${cl(b) === 'w' ? ' · غلط' : ''}</i></button>`).join('') : '<div class="it"><i>فاضي</i></div>'}</div>`;
     })}</div>`).join('');
+  $('#tevd').onchange = e => { TEV.day = e.target.value; mapTab(); };
+  $('#tab').querySelectorAll('[data-bd]').forEach(x => x.onclick = () => { const b = X.batches.find(y => y.id === x.dataset.bd); if (b) batchDetail(b, { today: t, slots: X.slots, moves: A.d.moves || [] }); });
 }
 
 function reqTab(reqs) {
