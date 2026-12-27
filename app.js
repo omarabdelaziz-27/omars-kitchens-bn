@@ -1680,7 +1680,7 @@ function photosTab() {
   const lateS = A.pd < t || A.d.nowHM >= (A.d.settings.photo_by || '12:00'), lateF = A.pd < t || A.d.nowHM > FWIN(A.d.settings).to;
   $('#tab').innerHTML = warnsHTML() + `<div class="brs">${days.map(d => `<button data-pd="${d}" class="${d === A.pd ? 'on' : ''}">${d === t ? 'النهارده' : dmy(d)}</button>`).join('')}</div>
     <div class="grid">${units.map(u => { const ps = day.filter(p => p.unit === u.id);
-      return `<div class="gcell ${ps.length ? '' : (/^sec_/.test(u.id) ? lateS : lateF) ? 'miss' : ''}"><b>${esc(u.name)}</b>${ps.length ? ps.map(p => `<button class="gimg" data-img="${esc(p.file)}" data-t="${esc(u.name + ' · ' + p.by + ' · ' + h12(p.at.slice(11)))}"><img data-f="${esc(p.file)}" alt=""><small>${esc(p.by)} · ${esc(h12(p.at.slice(11)))}</small></button>`).join('') : `<div class="empty">${late ? '⚠ ماتصوّرتش' : 'لسه'}</div>`}</div>`; }).join('')}</div>`;
+      return `<div class="gcell ${ps.length ? '' : (/^sec_/.test(u.id) ? lateS : lateF) ? 'miss' : ''}"><b>${esc(u.name)}</b>${ps.length ? ps.map(p => `<button class="gimg" data-img="${esc(p.file)}" data-t="${esc(u.name + ' · ' + p.by + ' · ' + h12(p.at.slice(11)))}"><img data-f="${esc(p.file)}" alt=""><small>${esc(p.by)} · ${esc(h12(p.at.slice(11)))}</small></button>`).join('') : `<div class="empty">${(/^sec_/.test(u.id) ? lateS : lateF) ? '⚠ ماتصوّرتش' : 'لسه'}</div>`}</div>`; }).join('')}</div>`;
   $('#tab').querySelectorAll('[data-pd]').forEach(b => b.onclick = () => { A.pd = b.dataset.pd; photosTab(); });
   $('#tab').querySelectorAll('[data-img]').forEach(b => b.onclick = () => showImg(b.dataset.img, b.dataset.t));
   lazyImgs($('#tab'));
