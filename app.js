@@ -165,6 +165,23 @@ async function load() {
   syncNow();
   loadRecipes(); loadItems();
 }
+/* مود الكريسماس: أوتوماتيك من 15 ديسمبر لحد 7 يناير، وزرار 🎄 يقفله أو يشغّله لكل واحد على موبايله */
+const XMAS = (() => { const d = new Date(), m = d.getMonth() + 1, day = d.getDate(); return (m === 12 && day >= 15) || (m === 1 && day <= 7); })();
+function setXmas(on, snow) {
+  const H = document.documentElement, b = $('#xms'), g = $('#xgreet');
+  if (b) { b.hidden = !XMAS; b.textContent = on ? '🎄' : '🎁'; b.setAttribute('aria-label', on ? 'اقفل مود الكريسماس' : 'شغّل مود الكريسماس'); }
+  document.querySelectorAll('.xlights,#snow,.xhat').forEach(x => x.remove());
+  if (!on) { H.removeAttribute('data-xmas'); if (g) g.hidden = true; return; }
+  H.setAttribute('data-xmas', '1'); if (g) g.hidden = false;
+  const l = document.createElement('div'); l.className = 'xlights'; l.innerHTML = '<b></b>'.repeat(18); document.body.appendChild(l);
+  const lg = document.querySelector('header .logo'); if (lg) lg.insertAdjacentHTML('beforeend', '<span class="xhat">🎅</span>');
+  if (snow) { const s = document.createElement('div'); s.id = 'snow';
+    for (let i = 0; i < 40; i++) { const f = document.createElement('i'); f.textContent = i % 3 ? '❄' : '•'; f.style.left = Math.random() * 100 + '%'; f.style.fontSize = (8 + Math.random() * 12) + 'px'; f.style.animationDuration = (5 + Math.random() * 6) + 's'; f.style.animationDelay = (-Math.random() * 6) + 's'; s.appendChild(f); }
+    document.body.appendChild(s); setTimeout(() => { s.style.opacity = '0'; setTimeout(() => s.remove(), 1300); }, 10000); }
+}
+let xOn = false; try { xOn = XMAS && localStorage.getItem('bn_xmas') !== 'off'; } catch (e) { xOn = XMAS; }
+setXmas(xOn, true);
+if ($('#xms')) $('#xms').onclick = () => { xOn = !xOn; try { localStorage.setItem('bn_xmas', xOn ? 'on' : 'off'); } catch (e) {} setXmas(xOn, xOn); };
 /* الوضع الليلي: اختيار كل واحد على موبايله */
 function setTheme(t) { const d = t === 'dark'; if (d) document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme');
   try { localStorage.setItem('bn_theme', d ? 'dark' : 'light'); } catch (e) {} const b = $('#thm'); if (b) { b.textContent = d ? '☀️' : '🌙'; b.setAttribute('aria-label', d ? 'الوضع العادي' : 'الوضع الليلي'); }

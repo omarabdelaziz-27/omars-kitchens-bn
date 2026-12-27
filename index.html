@@ -364,6 +364,29 @@ html[data-theme=dark] .obt,html[data-theme=dark] .ocs{background:rgba(255,255,25
 .amap button.it{display:block;width:100%;text-align:start;border:0;background:none;font:inherit;color:inherit;padding:3px 0;cursor:pointer}.amap button.it:active{opacity:.6}
 .tev td small{display:block;font-size:10px;color:var(--mut);font-weight:400}.tev td,.tev th{text-align:center}.tev td:first-child,.tev th:first-child{text-align:start}.tmiss{color:#b8761b!important;font-weight:700}
 .tevw summary{list-style:none}.tevw summary::-webkit-details-marker{display:none}
+/* ===== مود الكريسماس (كلاسيك أحمر وأخضر ودهبي) — أوتوماتيك لحد 7 يناير ===== */
+#xms{min-width:44px;padding:9px 10px;font-size:17px}
+@media (max-width:440px){html[data-xmas] header #xms,html[data-xmas] header #thm{min-width:36px;padding:7px 5px;font-size:15px}html[data-xmas] header #out{padding:7px 9px}html[data-xmas] header .t{font-size:14.5px;min-width:0}}
+#xgreet{text-align:center;font-weight:800;font-size:16px;margin:10px 0 0;color:#1f4d2e}
+html[data-theme=dark] #xgreet{color:#f0c95a}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden;transition:opacity 1.2s}
+#snow i{position:absolute;top:-12px;color:#fff;opacity:.85;text-shadow:0 0 4px rgba(150,150,150,.6);animation:xfall linear infinite;font-style:normal}
+@keyframes xfall{to{transform:translateY(110vh) rotate(360deg)}}
+.xlights{position:fixed;top:0;left:0;right:0;height:22px;z-index:9998;pointer-events:none;display:flex;justify-content:space-around;align-items:flex-start}
+.xlights b{width:9px;height:13px;border-radius:50%;margin-top:5px;box-shadow:0 0 10px 2px currentColor;background:currentColor;animation:xblink 1.6s infinite}
+.xlights b:nth-child(4n+1){color:#ff4d4d}.xlights b:nth-child(4n+2){color:#ffd84d;animation-delay:.4s}.xlights b:nth-child(4n+3){color:#4dd27a;animation-delay:.8s}.xlights b:nth-child(4n){color:#5ab0ff;animation-delay:1.2s}
+@keyframes xblink{50%{opacity:.35}}
+html[data-xmas] header .logo{position:relative;overflow:visible}
+.xhat{position:absolute;top:-14px;right:-8px;font-size:24px;transform:rotate(18deg);pointer-events:none}
+@media (prefers-reduced-motion:reduce){#snow{display:none}.xlights b{animation:none}}
+html[data-xmas]:not([data-theme=dark]){--g:#1f6b3a;--g2:#2c8a4e;--gs:rgba(31,107,58,.12)}
+html[data-xmas]:not([data-theme=dark]) body{background:radial-gradient(circle at 85% 8%,rgba(200,30,40,.45) 0,transparent 42%),radial-gradient(circle at 10% 92%,rgba(31,107,58,.45) 0,transparent 45%),radial-gradient(circle at 30% 40%,rgba(230,180,60,.25) 0,transparent 35%),#f6efe4!important;background-attachment:fixed!important}
+html[data-xmas]:not([data-theme=dark]) header{background:linear-gradient(90deg,#9e1b24,#c8262f)!important;border-bottom:3px solid #e2b23c}
+html[data-xmas]:not([data-theme=dark]) header .t,html[data-xmas]:not([data-theme=dark]) header .t small,html[data-xmas]:not([data-theme=dark]) header button{color:#fff}
+html[data-xmas]:not([data-theme=dark]) .btn{background:#c8262f}
+html[data-xmas]:not([data-theme=dark]) .btn.o{background:rgba(200,38,47,.1);color:#9e1b24}
+html[data-xmas]:not([data-theme=dark]) .ai{box-shadow:0 6px 16px rgba(158,27,36,.18),inset 0 0 0 2px rgba(226,178,60,.35)!important}
+html[data-xmas]:not([data-theme=dark]) h1,html[data-xmas]:not([data-theme=dark]) h2,html[data-xmas]:not([data-theme=dark]) .at{color:#1f4d2e}
 #thm{min-width:44px;padding:9px 10px;font-size:17px}
 </style>
 </head>
@@ -379,9 +402,11 @@ setTimeout(function(){s.classList.add('go');setTimeout(function(){s.remove()},40
 <header>
   <span class="logo"><img src="logo.png" alt="Brown Nose"></span>
   <div class="t" id="ht">Omar's Kitchens BN<small id="hs">التلاجات والفريزرات</small><span class="net" id="net" hidden></span></div>
+  <button id="xms" aria-label="مود الكريسماس" hidden>🎄</button>
   <button id="thm" aria-label="الوضع الليلي">🌙</button>
   <button id="out" hidden>خروج</button>
 </header>
+<div id="xgreet" hidden>🎄 Merry Christmas يا شيف 🎄</div>
 <div id="rejbar" hidden></div>
 <div id="inst" hidden></div>
 <main id="app"><div class="load">جاري التحميل…</div></main>
