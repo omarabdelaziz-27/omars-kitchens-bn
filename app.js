@@ -246,9 +246,30 @@ function misplacedHTML(d) {
   return `<details class="warn mis"><summary><b>📍 أصناف في غير مكانها (${L.length})</b> — دوس عشان تشوفهم</summary>${L.map(({ b, h }) => `<div class="batch" style="margin-top:8px"><div class="top"><b>${esc(b.item)}</b><span class="q">${esc(b.qty)} ${esc(b.uom)}</span></div>
     <div class="meta">❌ موجود في: ${esc(where(b))}<br>✅ مكانه الصح: ${esc(h.map(s => s.full).join(' أو '))}${b.by ? '<br>حطه: ' + esc(b.by) : ''}</div><div class="acts"><button class="btn" data-mv="${esc(b.id)}">نقل لمكانه</button></div></div>`).join('')}</details>`;
 }
+/* أعياد ميلاد الفريق (يوم/شهر) — البرنامج يحتفل بكل واحد أول ما يفتح في يومه */
+const BDAYS = [
+  ['gc', 'بيومي', 18, 8], ['gc', 'مسعد', 5, 8], ['gc', 'عمار', 6, 6], ['gc', 'كريم', 2, 7], ['gc', 'محمد مصطفى', 25, 3], ['gc', 'محمود محمد', 19, 1, 'mahmood.mohamed'],
+  ['d5', 'احمد حنفي', 29, 10], ['d5', 'محمد حامد', 10, 4], ['d5', 'حسام مجدي', 20, 6], ['d5', 'فيلوباتير اسامة', 11, 3], ['d5', 'احمد مجدي', 7, 3], ['d5', 'حمزة محمد', 17, 2],
+  ['d5', 'مصطفي عماد', 3, 7], ['d5', 'محمد صبري', 1, 8], ['d5', 'محمد سواح', 18, 7], ['d5', 'حسين عبد الرحيم', 19, 12]];
+const nAr = x => String(x || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
+function bdayOf(name, branch, user) {
+  const tk = nAr(name).split(' ');
+  return BDAYS.find(([br, n, , , un]) => { if (branch && br !== branch) return false; if (un && user && String(user).toLowerCase() === un) return true; const q = nAr(n).split(' ');
+    return q.length === 1 ? tk.slice(0, 2).includes(q[0]) : q.every((w, i) => tk[i] === w); }) || null;
+}
+const isBday = (name, branch, today, user) => { const b = bdayOf(name, branch, user); return !!b && +String(today).slice(8, 10) === b[2] && +String(today).slice(5, 7) === b[3]; };
+function bdayParty(d) {
+  try { if (!d || !d.me || !isBday(d.me.name, d.me.branch, d.today, d.me.user || S.user)) return; const k = 'bn_bday_' + (d.me.user || S.user); if (localStorage.getItem(k) === d.today) return; localStorage.setItem(k, d.today); } catch (e) { return; }
+  const first = String(d.me.name).trim().split(/\s+/)[0], o = document.createElement('div'); o.id = 'bday';
+  let conf = ''; const C = ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0', '#c77dff', '#e2b23c'];
+  for (let i = 0; i < 70; i++) conf += `<i style="left:${Math.random() * 100}%;background:${C[i % C.length]};animation-duration:${2.5 + Math.random() * 3}s;animation-delay:${-Math.random() * 3}s;transform:rotate(${Math.random() * 360}deg)"></i>`;
+  o.innerHTML = `<div class="bconf">${conf}</div><div class="bcard"><div class="bcake">🎂</div><h2>Happy Birthday</h2><h3>كل سنة وإنت طيب يا ${esc(first)} 🎉</h3><p>من الشيف عمر وكل فريق Brown Nose<br>سنة حلوة مليانة نجاح 🎈</p><button class="btn" id="bdok">شكرًا ❤️</button></div>`;
+  document.body.appendChild(o); o.querySelector('#bdok').onclick = () => { o.classList.add('out'); setTimeout(() => o.remove(), 500); };
+}
 function homeView(note) {
   document.body.classList.remove('glassbg');
   const d = S.d, orph = orphansOf(d);
+  setTimeout(() => bdayParty(d), 600);
   app.innerHTML = `${alertsHTML(d)}<h1>اختار التلاجة</h1><p class="m">${esc(d.me.branchName)} · أو امسح الـ QR اللي على باب التلاجة.</p>
     <div class="springboard">${homeApps(d)}</div>
     ${note ? `<div class="warn">${esc(note)}</div>` : ''}
@@ -2032,6 +2053,11 @@ function adminView() {
 }
 const confirmLeave = () => { if (!A.dirty) return true; toast('احفظ التقسيمة أو دوس «إلغاء التعديلات» الأول'); return false; };
 
+function bdayBanner(d) {
+  const L = (d.users || []).filter(u => u.status === 'active' && isBday(u.name, u.branch || 'd5', d.today, u.username));
+  const seen = {}; const names = L.filter(u => { const k = (u.branch || 'd5') + nAr(u.name).split(' ').slice(0, 2).join(' '); if (seen[k]) return false; return seen[k] = 1; });
+  return names.length ? `<div class="bdb">🎂 النهارده عيد ميلاد: <b>${names.map(u => esc(u.name.split(' ').slice(0, 2).join(' ')) + ' (' + esc((d.layout.find(b => b.id === (u.branch || 'd5')) || {}).name || u.branch) + ')').join('، ')}</b> — البرنامج هيقوله Happy Birthday أول ما يفتح 🎉</div>` : '';
+}
 function dashTab() {
   const X = AB(), d = A.d, t = d.today;
   const exp = X.batches.filter(b => status(b, t) === 'r').sort((a, b) => a.exp < b.exp ? -1 : 1);
@@ -2059,7 +2085,7 @@ function dashTab() {
   };
   const kp = (k, n, txt, cls) => `<button class="kpi ${n ? cls : ''}" data-k="${k}"><b>${n}</b><span>${txt}</span></button>`;
   const bkDays = d.lastBackup ? Math.floor((new Date(t) - new Date(String(d.lastBackup).slice(0, 10))) / 864e5) : null;
-  $('#tab').innerHTML = `<div class="warn" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:${bkDays == null || bkDays >= 7 ? '#fdf2e6' : '#eef3ea'};color:${bkDays == null || bkDays >= 7 ? '#7a4510' : 'var(--g)'}"><span class="grow">💾 ${bkDays == null ? 'لسه مانزلتش باك أب على اللاب' : 'آخر باك أب ' + (bkDays === 0 ? 'النهارده' : 'من ' + bkDays + ' يوم')}${bkDays != null && bkDays >= 7 ? ' — نزّل واحد جديد' : ''}</span><button class="mini" id="bkgo">⬇ نزّل باك أب</button></div><div class="kpis">
+  $('#tab').innerHTML = bdayBanner(d) + `<div class="warn" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:${bkDays == null || bkDays >= 7 ? '#fdf2e6' : '#eef3ea'};color:${bkDays == null || bkDays >= 7 ? '#7a4510' : 'var(--g)'}"><span class="grow">💾 ${bkDays == null ? 'لسه مانزلتش باك أب على اللاب' : 'آخر باك أب ' + (bkDays === 0 ? 'النهارده' : 'من ' + bkDays + ' يوم')}${bkDays != null && bkDays >= 7 ? ' — نزّل واحد جديد' : ''}</span><button class="mini" id="bkgo">⬇ نزّل باك أب</button></div><div class="kpis">
       ${kp('all', X.batches.length, 'صنف متخزن', '')}
       ${kp('exp', exp.length, 'صنف منتهي جوه التلاجات', 'r')}
       ${kp('soon', soon.length, 'بينتهي النهارده/بكره', 'o')}

@@ -387,6 +387,19 @@ html[data-xmas]:not([data-theme=dark]) .btn{background:#c8262f}
 html[data-xmas]:not([data-theme=dark]) .btn.o{background:rgba(200,38,47,.1);color:#9e1b24}
 html[data-xmas]:not([data-theme=dark]) .ai{box-shadow:0 6px 16px rgba(158,27,36,.18),inset 0 0 0 2px rgba(226,178,60,.35)!important}
 html[data-xmas]:not([data-theme=dark]) h1,html[data-xmas]:not([data-theme=dark]) h2,html[data-xmas]:not([data-theme=dark]) .at{color:#1f4d2e}
+/* ===== عيد الميلاد ===== */
+#bday{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(20,10,30,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:bin .4s ease;transition:opacity .45s}
+#bday.out{opacity:0}@keyframes bin{from{opacity:0}}
+.bconf{position:absolute;inset:0;overflow:hidden;pointer-events:none}.bconf i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:bfall linear infinite}
+@keyframes bfall{to{transform:translateY(110vh) rotate(720deg)}}
+.bcard{position:relative;width:min(88vw,360px);padding:26px 20px 20px;border-radius:26px;text-align:center;background:linear-gradient(160deg,#fff,#fff6e8);box-shadow:0 20px 60px rgba(0,0,0,.35);animation:bpop .6s cubic-bezier(.2,1.4,.4,1)}
+@keyframes bpop{from{transform:scale(.6)}}
+.bcake{font-size:64px;line-height:1;animation:bbounce 1.2s ease-in-out infinite}@keyframes bbounce{50%{transform:translateY(-8px) rotate(-6deg)}}
+.bcard h2{margin:10px 0 2px;font-size:30px;background:linear-gradient(90deg,#ff4d6d,#e2b23c,#06a77d);-webkit-background-clip:text;background-clip:text;color:transparent;font-family:Georgia,serif;font-style:italic}
+.bcard h3{margin:6px 0;color:#2E3B2A;font-size:19px}.bcard p{color:#6b6458;margin:6px 0 16px;line-height:1.7}.bcard .btn{min-width:160px}
+html[data-theme=dark] .bcard{background:linear-gradient(160deg,#1e2a1c,#2a2416)}html[data-theme=dark] .bcard h3{color:#e8ede4}html[data-theme=dark] .bcard p{color:#b9b2a0}
+.bdb{margin:8px 0;padding:12px 14px;border-radius:16px;background:linear-gradient(90deg,rgba(255,77,109,.12),rgba(226,178,60,.16));border:1px solid rgba(226,178,60,.4)}
+@media (prefers-reduced-motion:reduce){.bconf{display:none}.bcake{animation:none}}
 #thm{min-width:44px;padding:9px 10px;font-size:17px}
 </style>
 </head>
